@@ -91,7 +91,7 @@ export default function App() {
           <h1>Investor</h1>
           <p className="muted">Tous vos investissements, et où ils se trouvent.</p>
         </div>
-        <div className="actions">
+        <div className="actions" hidden={status === 'loading'}>
           <button onClick={exportJson}>Exporter</button>
           <button onClick={() => fileInput.current?.click()}>Importer</button>
           <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={importJson} />
