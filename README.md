@@ -12,7 +12,15 @@ Application web pour suivre tous ses investissements et savoir **où ils se trou
 
 Saisie manuelle pour l'instant. Les données restent dans le navigateur (localStorage) : rien n'est envoyé sur un serveur.
 
-## Lancer l'application
+## Utiliser l'application (sans rien installer)
+
+Adresse : **https://zincemoar.github.io/Investor/**
+
+Elle s'installe comme une application sur le téléphone (« Sur l'écran d'accueil ») et fonctionne hors connexion. Les données restent sur l'appareil ; un rappel propose chaque jour d'en exporter une sauvegarde.
+
+La mise en ligne est automatique à chaque modification de `main` (workflow `.github/workflows/deploy.yml`). Réglage requis une fois : *Settings → Pages → Build and deployment → Source : GitHub Actions*.
+
+## Lancer l'application en local
 
 Prérequis : [Node.js](https://nodejs.org) 20 ou plus.
 
