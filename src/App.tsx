@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { AccountCard } from './components/AccountCard';
 import { AccountForm } from './components/AccountForm';
 import { HoldingForm } from './components/HoldingForm';
+import { ConfirmDialog, type ConfirmRequest } from './components/ConfirmDialog';
 import { Summary } from './components/Summary';
 import { matchesSearch } from './domain/portfolio';
 import { ACCOUNT_TYPES, ASSET_CLASSES, type Account, type Holding } from './domain/types';
@@ -14,8 +15,9 @@ type Dialog =
   | null;
 
 export default function App() {
-  const { data, accountsById, upsertAccount, deleteAccount, upsertHolding, deleteHolding, replaceAll } =
+  const { data, status, storageInfo, accountsById, upsertAccount, deleteAccount, upsertHolding, deleteHolding, replaceAll } =
     usePortfolio();
+  const [ask, setAsk] = useState<ConfirmRequest | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
@@ -41,13 +43,27 @@ export default function App() {
       (!filtering || visibleHoldings.some((h) => h.accountId === a.id) || (!search && !classFilter)),
   );
 
-  const exportJson = () => {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `investissements-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+  const exportJson = async () => {
+    const json = JSON.stringify(data, null, 2);
+    const filename = `investissements-${new Date().toLocaleDateString('sv-SE')}.json`;
+    try {
+      // Dans un artefact Claude, les téléchargements passent par la capacité « downloads ».
+      const downloads = (await window.claude?.use('downloads')) as
+        | { save(f: { filename: string; data: string }): Promise<unknown> }
+        | null
+        | undefined;
+      if (downloads) {
+        await downloads.save({ filename, data: json });
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (err) {
+      setAsk({ title: 'Export impossible', message: err instanceof Error ? err.message : String(err) });
+    }
   };
 
   const importJson = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -56,11 +72,15 @@ export default function App() {
     if (!file) return;
     try {
       const imported = parsePortfolio(JSON.parse(await file.text()));
-      if (confirm(`Remplacer vos données par ${imported.accounts.length} lieu(x) et ${imported.holdings.length} investissement(s) ?`)) {
-        replaceAll(imported);
-      }
+      setAsk({
+        title: 'Importer une sauvegarde',
+        message: `Remplacer vos données actuelles par ${imported.accounts.length} lieu(x) et ${imported.holdings.length} investissement(s) ?`,
+        confirmLabel: 'Remplacer',
+        danger: true,
+        onConfirm: () => replaceAll(imported),
+      });
     } catch (err) {
-      alert(`Import impossible : ${err instanceof Error ? err.message : String(err)}`);
+      setAsk({ title: 'Import impossible', message: err instanceof Error ? err.message : String(err) });
     }
   };
 
@@ -89,7 +109,9 @@ export default function App() {
 
       <Summary accounts={data.accounts} holdings={visibleHoldings} />
 
-      {data.accounts.length === 0 ? (
+      {status === 'loading' ? (
+        <p className="muted loading">Chargement de vos investissements…</p>
+      ) : data.accounts.length === 0 ? (
         <div className="empty">
           <h2>Commencez par ajouter un lieu de détention</h2>
           <p className="muted">
@@ -135,21 +157,37 @@ export default function App() {
               onEditAccount={() => setDialog({ kind: 'account', account })}
               onDeleteAccount={() => {
                 const n = data.holdings.filter((h) => h.accountId === account.id).length;
-                if (confirm(`Supprimer « ${account.name} »${n ? ` et ses ${n} investissement(s)` : ''} ?`)) {
-                  deleteAccount(account.id);
-                }
+                setAsk({
+                  title: 'Supprimer le lieu',
+                  message: `Supprimer « ${account.name} »${n ? ` et ses ${n} investissement(s)` : ''} ?`,
+                  confirmLabel: 'Supprimer',
+                  danger: true,
+                  onConfirm: () => deleteAccount(account.id),
+                });
               }}
               onAddHolding={() => setDialog({ kind: 'holding', accountId: account.id })}
               onEditHolding={(holding) => setDialog({ kind: 'holding', holding })}
-              onDeleteHolding={(h) => confirm(`Supprimer « ${h.name} » ?`) && deleteHolding(h.id)}
+              onDeleteHolding={(h) =>
+                setAsk({
+                  title: "Supprimer l'investissement",
+                  message: `Supprimer « ${h.name} » ?`,
+                  confirmLabel: 'Supprimer',
+                  danger: true,
+                  onConfirm: () => deleteHolding(h.id),
+                })
+              }
             />
           ))}
         </>
       )}
 
       <footer className="footer muted small">
-        Données enregistrées uniquement dans ce navigateur. Pensez à exporter une sauvegarde.
+        {storageInfo}
+        {status === 'saving' && ' Enregistrement…'}
+        {status === 'error' && <span className="error"> L'enregistrement a échoué : exportez une sauvegarde.</span>}
       </footer>
+
+      {ask && <ConfirmDialog request={ask} onClose={() => setAsk(null)} />}
 
       {dialog?.kind === 'account' && (
         <AccountForm
