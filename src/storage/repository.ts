@@ -6,11 +6,13 @@ import { ACCOUNT_TYPES, ASSET_CLASSES, emptyPortfolio, type PortfolioData } from
  * en fournissant une autre implémentation de cette interface.
  */
 export interface PortfolioRepository {
-  load(): PortfolioData;
-  save(data: PortfolioData): void;
+  load(): Promise<PortfolioData>;
+  save(data: PortfolioData): Promise<void>;
+  /** Où sont enregistrées les données, en une phrase pour l'utilisateur. */
+  describe(): string;
 }
 
-const STORAGE_KEY = 'investor.portfolio.v1';
+export const STORAGE_KEY = 'investor.portfolio.v1';
 
 export class LocalStorageRepository implements PortfolioRepository {
   private storage: Storage;
@@ -18,10 +20,10 @@ export class LocalStorageRepository implements PortfolioRepository {
     this.storage = storage;
   }
 
-  load(): PortfolioData {
-    const raw = this.storage.getItem(STORAGE_KEY);
-    if (!raw) return emptyPortfolio();
+  async load(): Promise<PortfolioData> {
     try {
+      const raw = this.storage.getItem(STORAGE_KEY);
+      if (!raw) return emptyPortfolio();
       return parsePortfolio(JSON.parse(raw));
     } catch (e) {
       console.error('Données locales illisibles, portefeuille vide utilisé.', e);
@@ -29,8 +31,12 @@ export class LocalStorageRepository implements PortfolioRepository {
     }
   }
 
-  save(data: PortfolioData): void {
+  async save(data: PortfolioData): Promise<void> {
     this.storage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  describe() {
+    return 'Données enregistrées uniquement dans ce navigateur. Pensez à exporter une sauvegarde.';
   }
 }
 

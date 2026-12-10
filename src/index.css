@@ -113,3 +113,10 @@ tr:last-child td { border-bottom: none; }
 .form .row > label { min-width: 140px; }
 .form .grow { flex: 2; }
 .form-actions { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.25rem; }
+button.primary.danger-fill { background: var(--neg); border-color: var(--neg); color: #fff; }
+.status { font-size: 0.82rem; }
+.loading { text-align: center; padding: 3rem 1rem; }
+.reminder {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
+  background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 12px; padding: 0.85rem 1rem;
+}
