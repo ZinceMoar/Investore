@@ -8,6 +8,8 @@ import { matchesSearch } from './domain/portfolio';
 import { ACCOUNT_TYPES, ASSET_CLASSES, type Account, type Holding } from './domain/types';
 import { parsePortfolio } from './storage/repository';
 import { usePortfolio } from './usePortfolio';
+import { backupDue, lastBackupAt, markBackupDone } from './backupReminder';
+import { formatDate } from './domain/format';
 
 type Dialog =
   | { kind: 'account'; account?: Account }
@@ -18,6 +20,8 @@ export default function App() {
   const { data, status, storageInfo, accountsById, upsertAccount, deleteAccount, upsertHolding, deleteHolding, replaceAll } =
     usePortfolio();
   const [ask, setAsk] = useState<ConfirmRequest | null>(null);
+  const [reminderHidden, setReminderHidden] = useState(false);
+  const showReminder = status !== 'loading' && !reminderHidden && data.accounts.length > 0 && backupDue();
   const [dialog, setDialog] = useState<Dialog>(null);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
@@ -54,6 +58,8 @@ export default function App() {
         | undefined;
       if (downloads) {
         await downloads.save({ filename, data: json });
+        markBackupDone();
+        setReminderHidden(true);
         return;
       }
       const a = document.createElement('a');
@@ -61,6 +67,8 @@ export default function App() {
       a.download = filename;
       a.click();
       URL.revokeObjectURL(a.href);
+      markBackupDone();
+      setReminderHidden(true);
     } catch (err) {
       setAsk({ title: 'Export impossible', message: err instanceof Error ? err.message : String(err) });
     }
@@ -106,6 +114,26 @@ export default function App() {
           </button>
         </div>
       </header>
+
+      {showReminder && (
+        <div className="reminder" role="status">
+          <div>
+            <strong>Sauvegarde du jour</strong>
+            <p className="muted small">
+              {lastBackupAt()
+                ? `Dernière sauvegarde le ${formatDate(lastBackupAt()!.toISOString())}.`
+                : "Vous n'avez encore jamais sauvegardé."}{' '}
+              Enregistrez une copie sur votre appareil : vous pourrez la réimporter avec « Importer ».
+            </p>
+          </div>
+          <div className="actions">
+            <button onClick={() => setReminderHidden(true)}>Plus tard</button>
+            <button className="primary" onClick={exportJson}>
+              Sauvegarder maintenant
+            </button>
+          </div>
+        </div>
+      )}
 
       <Summary accounts={data.accounts} holdings={visibleHoldings} />
 

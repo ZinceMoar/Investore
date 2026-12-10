@@ -116,3 +116,7 @@ tr:last-child td { border-bottom: none; }
 button.primary.danger-fill { background: var(--neg); border-color: var(--neg); color: #fff; }
 .status { font-size: 0.82rem; }
 .loading { text-align: center; padding: 3rem 1rem; }
+.reminder {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
+  background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 12px; padding: 0.85rem 1rem;
+}
