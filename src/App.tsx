@@ -1,0 +1,172 @@
+import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { AccountCard } from './components/AccountCard';
+import { AccountForm } from './components/AccountForm';
+import { HoldingForm } from './components/HoldingForm';
+import { Summary } from './components/Summary';
+import { matchesSearch } from './domain/portfolio';
+import { ACCOUNT_TYPES, ASSET_CLASSES, type Account, type Holding } from './domain/types';
+import { parsePortfolio } from './storage/repository';
+import { usePortfolio } from './usePortfolio';
+
+type Dialog =
+  | { kind: 'account'; account?: Account }
+  | { kind: 'holding'; holding?: Holding; accountId?: string }
+  | null;
+
+export default function App() {
+  const { data, accountsById, upsertAccount, deleteAccount, upsertHolding, deleteHolding, replaceAll } =
+    usePortfolio();
+  const [dialog, setDialog] = useState<Dialog>(null);
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
+  const [classFilter, setClassFilter] = useState('');
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const visibleHoldings = useMemo(
+    () =>
+      data.holdings.filter((h) => {
+        const account = accountsById.get(h.accountId);
+        return (
+          (!classFilter || h.assetClass === classFilter) &&
+          (!typeFilter || account?.type === typeFilter) &&
+          matchesSearch(h, account, search)
+        );
+      }),
+    [data.holdings, accountsById, classFilter, typeFilter, search],
+  );
+  const filtering = Boolean(search || typeFilter || classFilter);
+  const visibleAccounts = data.accounts.filter(
+    (a) =>
+      (!typeFilter || a.type === typeFilter) &&
+      (!filtering || visibleHoldings.some((h) => h.accountId === a.id) || (!search && !classFilter)),
+  );
+
+  const exportJson = () => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `investissements-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const importJson = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const imported = parsePortfolio(JSON.parse(await file.text()));
+      if (confirm(`Remplacer vos données par ${imported.accounts.length} lieu(x) et ${imported.holdings.length} investissement(s) ?`)) {
+        replaceAll(imported);
+      }
+    } catch (err) {
+      alert(`Import impossible : ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div>
+          <h1>Investor</h1>
+          <p className="muted">Tous vos investissements, et où ils se trouvent.</p>
+        </div>
+        <div className="actions">
+          <button onClick={exportJson}>Exporter</button>
+          <button onClick={() => fileInput.current?.click()}>Importer</button>
+          <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={importJson} />
+          <button onClick={() => setDialog({ kind: 'account' })}>+ Lieu</button>
+          <button
+            className="primary"
+            disabled={data.accounts.length === 0}
+            title={data.accounts.length === 0 ? "Ajoutez d'abord un lieu de détention" : undefined}
+            onClick={() => setDialog({ kind: 'holding' })}
+          >
+            + Investissement
+          </button>
+        </div>
+      </header>
+
+      <Summary accounts={data.accounts} holdings={visibleHoldings} />
+
+      {data.accounts.length === 0 ? (
+        <div className="empty">
+          <h2>Commencez par ajouter un lieu de détention</h2>
+          <p className="muted">
+            Un lieu, c'est l'endroit où se trouvent vos investissements : un PEA chez un courtier, une assurance-vie,
+            un compte sur une plateforme crypto, un livret…
+          </p>
+          <button className="primary" onClick={() => setDialog({ kind: 'account' })}>
+            + Ajouter un lieu
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="filters">
+            <input
+              type="search"
+              placeholder="Rechercher (nom, ticker, établissement…)"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Type de lieu">
+              <option value="">Tous les types de lieu</option>
+              {Object.entries(ACCOUNT_TYPES).map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <select value={classFilter} onChange={(e) => setClassFilter(e.target.value)} aria-label="Classe d'actif">
+              <option value="">Toutes les classes d'actif</option>
+              {Object.entries(ASSET_CLASSES).map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </div>
+          {visibleAccounts.length === 0 && <p className="muted">Aucun résultat.</p>}
+          {visibleAccounts.map((account) => (
+            <AccountCard
+              key={account.id}
+              account={account}
+              holdings={visibleHoldings.filter((h) => h.accountId === account.id)}
+              onEditAccount={() => setDialog({ kind: 'account', account })}
+              onDeleteAccount={() => {
+                const n = data.holdings.filter((h) => h.accountId === account.id).length;
+                if (confirm(`Supprimer « ${account.name} »${n ? ` et ses ${n} investissement(s)` : ''} ?`)) {
+                  deleteAccount(account.id);
+                }
+              }}
+              onAddHolding={() => setDialog({ kind: 'holding', accountId: account.id })}
+              onEditHolding={(holding) => setDialog({ kind: 'holding', holding })}
+              onDeleteHolding={(h) => confirm(`Supprimer « ${h.name} » ?`) && deleteHolding(h.id)}
+            />
+          ))}
+        </>
+      )}
+
+      <footer className="footer muted small">
+        Données enregistrées uniquement dans ce navigateur. Pensez à exporter une sauvegarde.
+      </footer>
+
+      {dialog?.kind === 'account' && (
+        <AccountForm
+          account={dialog.account}
+          onSubmit={(input) => upsertAccount(input, dialog.account?.id)}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'holding' && (
+        <HoldingForm
+          accounts={data.accounts}
+          holding={dialog.holding}
+          defaultAccountId={dialog.accountId}
+          onSubmit={(input) => upsertHolding(input, dialog.holding?.id)}
+          onClose={() => setDialog(null)}
+        />
+      )}
+    </div>
+  );
+}

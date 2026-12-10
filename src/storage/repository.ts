@@ -1,0 +1,88 @@
+import { ACCOUNT_TYPES, ASSET_CLASSES, emptyPortfolio, type PortfolioData } from '../domain/types';
+
+/**
+ * Abstraction du stockage. Aujourd'hui les données restent dans le navigateur
+ * (localStorage) ; plus tard on pourra brancher une API ou une base de données
+ * en fournissant une autre implémentation de cette interface.
+ */
+export interface PortfolioRepository {
+  load(): PortfolioData;
+  save(data: PortfolioData): void;
+}
+
+const STORAGE_KEY = 'investor.portfolio.v1';
+
+export class LocalStorageRepository implements PortfolioRepository {
+  private storage: Storage;
+  constructor(storage: Storage = window.localStorage) {
+    this.storage = storage;
+  }
+
+  load(): PortfolioData {
+    const raw = this.storage.getItem(STORAGE_KEY);
+    if (!raw) return emptyPortfolio();
+    try {
+      return parsePortfolio(JSON.parse(raw));
+    } catch (e) {
+      console.error('Données locales illisibles, portefeuille vide utilisé.', e);
+      return emptyPortfolio();
+    }
+  }
+
+  save(data: PortfolioData): void {
+    this.storage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
+const str = (v: unknown, field: string): string => {
+  if (typeof v !== 'string') throw new Error(`Champ « ${field} » invalide`);
+  return v;
+};
+const optStr = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined);
+const num = (v: unknown, field: string): number => {
+  if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`Champ « ${field} » invalide`);
+  return v;
+};
+
+/** Valide des données importées (fichier JSON exporté par l'application). */
+export function parsePortfolio(input: unknown): PortfolioData {
+  if (!isObj(input) || !Array.isArray(input.accounts) || !Array.isArray(input.holdings)) {
+    throw new Error("Ce fichier n'est pas un export de portefeuille valide.");
+  }
+  const now = new Date().toISOString();
+  const accounts = input.accounts.map((a, i) => {
+    if (!isObj(a)) throw new Error(`Lieu n°${i + 1} invalide`);
+    const type = str(a.type, 'type');
+    return {
+      id: str(a.id, 'id'),
+      name: str(a.name, 'name'),
+      institution: typeof a.institution === 'string' ? a.institution : '',
+      type: (type in ACCOUNT_TYPES ? type : 'AUTRE') as keyof typeof ACCOUNT_TYPES,
+      notes: optStr(a.notes),
+      createdAt: optStr(a.createdAt) ?? now,
+    };
+  });
+  const ids = new Set(accounts.map((a) => a.id));
+  const holdings = input.holdings.map((h, i) => {
+    if (!isObj(h)) throw new Error(`Investissement n°${i + 1} invalide`);
+    const accountId = str(h.accountId, 'accountId');
+    if (!ids.has(accountId)) throw new Error(`Investissement n°${i + 1} : lieu inconnu`);
+    const cls = str(h.assetClass, 'assetClass');
+    return {
+      id: str(h.id, 'id'),
+      accountId,
+      name: str(h.name, 'name'),
+      symbol: optStr(h.symbol),
+      assetClass: (cls in ASSET_CLASSES ? cls : 'AUTRE') as keyof typeof ASSET_CLASSES,
+      quantity: num(h.quantity, 'quantity'),
+      unitCost: h.unitCost === undefined || h.unitCost === null ? undefined : num(h.unitCost, 'unitCost'),
+      currentPrice: num(h.currentPrice, 'currentPrice'),
+      currency: optStr(h.currency) ?? 'EUR',
+      priceUpdatedAt: optStr(h.priceUpdatedAt) ?? now,
+      notes: optStr(h.notes),
+      createdAt: optStr(h.createdAt) ?? now,
+    };
+  });
+  return { version: 1, accounts, holdings };
+}
