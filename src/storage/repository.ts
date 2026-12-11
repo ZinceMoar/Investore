@@ -1,4 +1,4 @@
-import { ACCOUNT_TYPES, ASSET_CLASSES, emptyPortfolio, type PortfolioData } from '../domain/types';
+import { ACCOUNT_TYPES, ASSET_CLASSES, emptyPortfolio, type PortfolioData, type StoredHolding, type Transaction } from '../domain/types';
 
 /**
  * Abstraction du stockage. Aujourd'hui les données restent dans le navigateur
@@ -51,7 +51,13 @@ const num = (v: unknown, field: string): number => {
   return v;
 };
 
-/** Valide des données importées (fichier JSON exporté par l'application). */
+const optNum = (v: unknown, field: string) => (v === undefined || v === null ? undefined : num(v, field));
+
+/**
+ * Valide des données importées (fichier JSON exporté par l'application).
+ * Accepte l'ancien format (v1, sans historique) : chaque ligne devient une
+ * position initiale dans l'historique.
+ */
 export function parsePortfolio(input: unknown): PortfolioData {
   if (!isObj(input) || !Array.isArray(input.accounts) || !Array.isArray(input.holdings)) {
     throw new Error("Ce fichier n'est pas un export de portefeuille valide.");
@@ -70,25 +76,63 @@ export function parsePortfolio(input: unknown): PortfolioData {
     };
   });
   const ids = new Set(accounts.map((a) => a.id));
-  const holdings = input.holdings.map((h, i) => {
+  const legacy: Transaction[] = [];
+  const holdings: StoredHolding[] = input.holdings.map((h, i) => {
     if (!isObj(h)) throw new Error(`Investissement n°${i + 1} invalide`);
     const accountId = str(h.accountId, 'accountId');
     if (!ids.has(accountId)) throw new Error(`Investissement n°${i + 1} : plateforme inconnue`);
     const cls = str(h.assetClass, 'assetClass');
+    const id = str(h.id, 'id');
+    const createdAt = optStr(h.createdAt) ?? now;
+    if (!Array.isArray(input.transactions)) {
+      const quantity = num(h.quantity, 'quantity');
+      if (quantity > 0) {
+        legacy.push({
+          id: `init-${id}`,
+          holdingId: id,
+          type: 'BUY',
+          date: createdAt.slice(0, 10),
+          quantity,
+          price: optNum(h.unitCost, 'unitCost'),
+          initial: true,
+          createdAt,
+        });
+      }
+    }
     return {
-      id: str(h.id, 'id'),
+      id,
       accountId,
       name: str(h.name, 'name'),
       symbol: optStr(h.symbol),
       assetClass: (cls in ASSET_CLASSES ? cls : 'AUTRE') as keyof typeof ASSET_CLASSES,
-      quantity: num(h.quantity, 'quantity'),
-      unitCost: h.unitCost === undefined || h.unitCost === null ? undefined : num(h.unitCost, 'unitCost'),
       currentPrice: num(h.currentPrice, 'currentPrice'),
       currency: optStr(h.currency) ?? 'EUR',
       priceUpdatedAt: optStr(h.priceUpdatedAt) ?? now,
       notes: optStr(h.notes),
-      createdAt: optStr(h.createdAt) ?? now,
+      createdAt,
     };
   });
-  return { version: 1, accounts, holdings };
+  const holdingIds = new Set(holdings.map((h) => h.id));
+  const transactions: Transaction[] = Array.isArray(input.transactions)
+    ? input.transactions.map((t, i) => {
+        if (!isObj(t)) throw new Error(`Opération n°${i + 1} invalide`);
+        const holdingId = str(t.holdingId, 'holdingId');
+        if (!holdingIds.has(holdingId)) throw new Error(`Opération n°${i + 1} : titre inconnu`);
+        const date = str(t.date, 'date');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`Opération n°${i + 1} : date invalide`);
+        return {
+          id: str(t.id, 'id'),
+          holdingId,
+          type: t.type === 'SELL' ? 'SELL' : 'BUY',
+          date,
+          quantity: num(t.quantity, 'quantity'),
+          price: optNum(t.price, 'price'),
+          fees: optNum(t.fees, 'fees'),
+          note: optStr(t.note),
+          initial: t.initial === true ? true : undefined,
+          createdAt: optStr(t.createdAt) ?? now,
+        };
+      })
+    : legacy;
+  return { version: 2, accounts, holdings, transactions };
 }

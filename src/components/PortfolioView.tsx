@@ -1,0 +1,248 @@
+import { useState } from 'react';
+import { formatDate, formatMoney, formatNumber, formatPercent, formatSignedMoney, toneOf } from '../domain/format';
+import { sum, type Valued } from '../domain/market';
+import { ACCOUNT_TYPES, ASSET_CLASSES, type Account, type AssetClass, type Holding } from '../domain/types';
+import { Sparkline } from './Sparkline';
+
+type Mode = 'day' | 'total';
+
+interface Props {
+  accounts: Account[];
+  rows: Valued[];
+  currency: string;
+  marketTime?: string;
+  onAddAccount: () => void;
+  onEditAccount: (a: Account) => void;
+  onDeleteAccount: (a: Account) => void;
+  onAddHolding: (accountId?: string) => void;
+  onEditHolding: (h: Holding) => void;
+  onDeleteHolding: (h: Holding) => void;
+  onTrade: (h: Holding, type: 'BUY' | 'SELL') => void;
+}
+
+function Change({ amount, pct, currency }: { amount?: number; pct?: number; currency: string }) {
+  if (amount === undefined) return <span className="muted">—</span>;
+  return (
+    <span className={toneOf(amount)}>
+      {formatSignedMoney(amount, currency)}
+      {pct !== undefined && Number.isFinite(pct) && <> ({formatPercent(pct)})</>}
+    </span>
+  );
+}
+
+export function PortfolioView(p: Props) {
+  const [mode, setMode] = useState<Mode>('total');
+  const [open, setOpen] = useState<string | null>(null);
+  const live = p.rows.filter((r) => r.quantity > 0);
+  const total = sum(live, p.currency);
+  const others = [...new Set(live.map((r) => r.currency))].filter((c) => c !== p.currency);
+
+  const change = (s: { gain: number; cost: number; dayChange: number; dayBase: number; dayKnown: boolean }) =>
+    mode === 'total'
+      ? { amount: s.cost > 0 || s.gain !== 0 ? s.gain : undefined, pct: s.cost ? (s.gain / s.cost) * 100 : undefined }
+      : { amount: s.dayKnown ? s.dayChange : undefined, pct: s.dayBase ? (s.dayChange / s.dayBase) * 100 : undefined };
+  const rowChange = (r: Valued) =>
+    mode === 'total' ? { amount: r.gain, pct: r.gainPct } : { amount: r.dayChange, pct: r.dayChangePct };
+
+  if (p.accounts.length === 0) {
+    return (
+      <div className="empty">
+        <h2>Commencez par ajouter une plateforme</h2>
+        <p className="muted">
+          Une plateforme, c'est là où se trouvent vos investissements : un courtier pour votre PEA, une assurance-vie, un
+          compte sur une plateforme crypto, un livret…
+        </p>
+        <button className="primary" onClick={p.onAddAccount}>
+          + Ajouter une plateforme
+        </button>
+      </div>
+    );
+  }
+
+  const byClass = new Map<string, number>();
+  for (const r of live) if (r.currency === p.currency) byClass.set(r.assetClass, (byClass.get(r.assetClass) ?? 0) + r.value);
+
+  return (
+    <>
+      <section className="hero">
+        <div className="hero-label">Valeur du portefeuille</div>
+        <div className="hero-value">{formatMoney(total.value, p.currency)}</div>
+        <div className="hero-change">
+          <Change {...change(total)} currency={p.currency} />{' '}
+          <span className="muted">{mode === 'total' ? "depuis l'achat" : "aujourd'hui"}</span>
+        </div>
+        <div className="segmented small" role="radiogroup" aria-label="Variation affichée">
+          <button type="button" role="radio" aria-checked={mode === 'day'} className={mode === 'day' ? 'on' : ''} onClick={() => setMode('day')}>
+            Aujourd'hui
+          </button>
+          <button type="button" role="radio" aria-checked={mode === 'total'} className={mode === 'total' ? 'on' : ''} onClick={() => setMode('total')}>
+            Depuis l'achat
+          </button>
+        </div>
+        {others.length > 0 && (
+          <p className="hint">Lignes dans d'autres devises ({others.join(', ')}) : non incluses dans ce total.</p>
+        )}
+        {mode === 'day' && !total.dayKnown && (
+          <p className="hint">
+            La variation du jour s'affiche pour les titres dont le cours est suivi : ajoutez leur ticker (ex. CW8.PA).
+          </p>
+        )}
+      </section>
+
+      <div className="section-head">
+        <h2>Plateformes</h2>
+        <div className="actions">
+          <button onClick={p.onAddAccount}>+ Plateforme</button>
+          <button className="primary" onClick={() => p.onAddHolding()}>
+            + Investissement
+          </button>
+        </div>
+      </div>
+
+      {p.accounts.map((a) => {
+        const rows = live.filter((r) => r.accountId === a.id).sort((x, y) => y.value - x.value);
+        const cur = rows[0]?.currency ?? p.currency;
+        const s = sum(rows, cur);
+        return (
+          <section key={a.id} className="platform">
+            <header className="platform-head">
+              <div>
+                <h3>{a.name}</h3>
+                <div className="muted small">
+                  {ACCOUNT_TYPES[a.type]}
+                  {a.institution && ` · ${a.institution}`}
+                </div>
+              </div>
+              <div className="num">
+                <div className="strong">{formatMoney(s.value, cur)}</div>
+                <div className="small">
+                  <Change {...change(s)} currency={cur} />
+                </div>
+              </div>
+            </header>
+            {rows.length === 0 && <p className="muted small pad">Aucun investissement sur cette plateforme.</p>}
+            <ul className="lines">
+              {rows.map((r) => {
+                const isOpen = open === r.id;
+                const c = rowChange(r);
+                return (
+                  <li key={r.id} className={isOpen ? 'open' : ''}>
+                    <button className="line" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.id)}>
+                      <span className="line-name">
+                        <span className="strong">{r.name}</span>
+                        <span className="muted small">
+                          {formatNumber(r.quantity)} × {formatMoney(r.currentPrice, r.currency)}
+                        </span>
+                      </span>
+                      <span className="num">
+                        <span className="strong">{formatMoney(r.value, r.currency)}</span>
+                        <span className="small">
+                          {c.amount === undefined ? <span className="muted">—</span> : <span className={toneOf(c.amount)}>{formatPercent(c.pct ?? 0)}</span>}
+                        </span>
+                      </span>
+                      <span className={`chev ${isOpen ? 'up' : ''}`} aria-hidden="true" />
+                    </button>
+                    {isOpen && (
+                      <div className="detail">
+                        {r.quote?.spark && <Sparkline values={r.quote.spark} up={(r.quote.perf1yPct ?? 0) >= 0} />}
+                        <dl>
+                          <dt>Quantité</dt>
+                          <dd>{formatNumber(r.quantity)}</dd>
+                          <dt>Prix de revient moyen</dt>
+                          <dd>{r.unitCost === undefined ? '—' : formatMoney(r.unitCost, r.currency)}</dd>
+                          <dt>Cours</dt>
+                          <dd>
+                            {formatMoney(r.currentPrice, r.currency)}
+                            <div className="muted small">
+                              {r.live ? 'cours du marché' : 'saisi'} au {formatDate(r.priceUpdatedAt)}
+                            </div>
+                          </dd>
+                          <dt>Montant investi</dt>
+                          <dd>{r.cost === undefined ? '—' : formatMoney(r.cost, r.currency)}</dd>
+                          <dt>Depuis l'achat</dt>
+                          <dd>
+                            <Change amount={r.gain} pct={r.gainPct} currency={r.currency} />
+                          </dd>
+                          <dt>Aujourd'hui</dt>
+                          <dd>
+                            <Change amount={r.dayChange} pct={r.dayChangePct} currency={r.currency} />
+                          </dd>
+                          {r.realizedGain !== undefined && (
+                            <>
+                              <dt>Plus-value encaissée</dt>
+                              <dd>
+                                <Change amount={r.realizedGain} currency={r.currency} />
+                              </dd>
+                            </>
+                          )}
+                          <dt>Classe</dt>
+                          <dd>
+                            {ASSET_CLASSES[r.assetClass]}
+                            {r.symbol && <span className="muted"> · {r.symbol}</span>}
+                          </dd>
+                        </dl>
+                        {r.notes && <p className="muted small">{r.notes}</p>}
+                        <div className="actions">
+                          <button className="buy" onClick={() => p.onTrade(r, 'BUY')}>
+                            Acheter
+                          </button>
+                          <button className="sell" onClick={() => p.onTrade(r, 'SELL')}>
+                            Vendre
+                          </button>
+                          <button onClick={() => p.onEditHolding(r)}>Modifier</button>
+                          <button className="danger" onClick={() => p.onDeleteHolding(r)}>
+                            Supprimer
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <footer className="platform-foot">
+              <button className="link" onClick={() => p.onAddHolding(a.id)}>
+                + Investissement
+              </button>
+              <button className="link" onClick={() => p.onEditAccount(a)}>
+                Modifier
+              </button>
+              <button className="link danger" onClick={() => p.onDeleteAccount(a)}>
+                Supprimer
+              </button>
+            </footer>
+          </section>
+        );
+      })}
+
+      {byClass.size > 0 && total.value > 0 && (
+        <section className="platform">
+          <header className="platform-head">
+            <h3>Répartition par classe d'actif</h3>
+          </header>
+          <ul className="bars">
+            {[...byClass.entries()]
+              .sort((a, b) => b[1] - a[1])
+              .map(([k, v]) => {
+                const pct = (v / total.value) * 100;
+                return (
+                  <li key={k}>
+                    <div className="bar-label">
+                      <span>{ASSET_CLASSES[k as AssetClass] ?? k}</span>
+                      <span className="muted">
+                        {formatMoney(v, p.currency)} · {pct.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %
+                      </span>
+                    </div>
+                    <div className="bar">
+                      <div className="bar-fill" style={{ width: `${pct}%` }} />
+                    </div>
+                  </li>
+                );
+              })}
+          </ul>
+        </section>
+      )}
+      {p.marketTime && <p className="muted small center">Cours du marché au {formatDate(p.marketTime)}, avec un décalage possible.</p>}
+    </>
+  );
+}

@@ -2,15 +2,15 @@
 
 Application web pour suivre tous ses investissements et savoir **où ils se trouvent** (PEA, assurance-vie, compte-titres, plateforme crypto, livret, etc.).
 
-## Fonctionnalités (v0.1)
+## Fonctionnalités
 
-- **Plateformes** : courtier, banque, assureur, plateforme ; avec leur type (PEA, PEA-PME, CTO, assurance-vie, PER, livret, crypto…).
-- **Investissements** : nom, ticker/ISIN, classe d'actif, quantité, prix de revient (PRU), prix actuel, devise, notes.
-- **Tableau de bord** : valeur totale, montant investi, plus/moins-value, répartition par plateforme et par classe d'actif.
-- Recherche et filtres par type de compte et classe d'actif.
-- Export / import JSON pour sauvegarder ses données.
+Trois onglets, accessibles par la barre en bas de l'écran :
 
-Saisie manuelle pour l'instant. Les données restent dans le navigateur (localStorage) : rien n'est envoyé sur un serveur.
+- **Portefeuille** : valeur totale, variation du jour ou depuis l'achat, montants par plateforme, et pour chaque titre un détail dépliable (quantité, PRU, cours, plus-value latente et encaissée, courbe sur un an, boutons Acheter / Vendre).
+- **Recommandations** : indices, actualité des marchés, titres en tendance favorable ou défavorable, puis des conseils ciblés sur votre portefeuille (concentration, prises de bénéfices, part de crypto…). Règles d'analyse technique simples et affichées (moyennes mobiles 50/200 jours, RSI, distance au plus haut) : ce ne sont pas des conseils en investissement.
+- **Historique** : tous les achats et ventes, du plus récent au plus ancien. Le PRU (moyenne pondérée, frais inclus), les quantités et la plus-value réalisée sont recalculés à partir de cet historique.
+
+Les cours et actualités viennent de `market.json`, généré par `scripts/fetch-market.mjs` dans GitHub Actions (toutes les 2 h en semaine) pour une liste fixe de titres : aucune donnée personnelle ne quitte le téléphone. Un titre dont le ticker est dans cette liste (ex. `CW8.PA`, `AAPL`, `BTC-EUR`) est valorisé au cours du marché ; sinon au dernier prix saisi.
 
 ## Utiliser l'application (sans rien installer)
 
