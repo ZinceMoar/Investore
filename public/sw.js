@@ -1,6 +1,6 @@
 // Service worker : permet d'ouvrir l'application sans connexion.
 // Les données de l'utilisateur ne passent jamais par ici : elles restent dans le stockage du navigateur.
-const CACHE = 'investor-v3';
+const CACHE = 'investor-v4';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest', './icon-192.png'])));
