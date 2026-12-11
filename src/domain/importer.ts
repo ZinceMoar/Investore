@@ -227,7 +227,9 @@ export function sanitize(text: string): { text: string; removed: string[] } {
   const headers = table[hi];
   const tr = isTradeRepublic(headers);
   const keep = headers.map((h) => (tr ? TR_KEEP.has(h.trim().toLowerCase()) : !SENSITIVE_RE.test(norm(h.replace(/_/g, ' ')))));
-  const removed = headers.filter((h, i) => !keep[i] && h.trim() !== '');
+  // On signale les colonnes réellement bancaires (pas fx_rate, account_type…).
+  const isBank = (h: string) => SENSITIVE_RE.test(norm(h.replace(/_/g, ' '))) || norm(h) === 'description';
+  const removed = headers.filter((h, i) => !keep[i] && isBank(h));
   const kept = headers.filter((_, i) => keep[i]).map((h) => h.trim().toLowerCase());
   const symIdx = kept.indexOf('symbol');
   const nameIdx = kept.indexOf('name');
