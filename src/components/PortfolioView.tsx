@@ -31,9 +31,31 @@ function Change({ amount, pct, currency }: { amount?: number; pct?: number; curr
   );
 }
 
+const FOLD_KEY = 'investor.foldedPlatforms';
+
 export function PortfolioView(p: Props) {
   const [mode, setMode] = useState<Mode>('total');
   const [open, setOpen] = useState<string | null>(null);
+  // Plateformes repliées, mémorisées sur l'appareil.
+  const [folded, setFolded] = useState<Set<string>>(() => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(FOLD_KEY) ?? '[]') as string[]);
+    } catch {
+      return new Set();
+    }
+  });
+  const toggleFold = (id: string) =>
+    setFolded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      try {
+        localStorage.setItem(FOLD_KEY, JSON.stringify([...next]));
+      } catch {
+        /* préférence non mémorisée */
+      }
+      return next;
+    });
   const live = p.rows.filter((r) => r.quantity > 0);
   const total = sum(live, p.currency);
   const others = [...new Set(live.map((r) => r.currency))].filter((c) => c !== p.currency);
@@ -112,14 +134,24 @@ export function PortfolioView(p: Props) {
         const rows = live.filter((r) => r.accountId === a.id).sort((x, y) => y.value - x.value);
         const cur = rows[0]?.currency ?? p.currency;
         const s = sum(rows, cur);
+        const isFolded = folded.has(a.id);
         return (
-          <section key={a.id} className="platform">
-            <header className="platform-head">
-              <div>
+          <section key={a.id} className={`platform ${isFolded ? 'folded' : ''}`}>
+            <button
+              type="button"
+              className="platform-head platform-toggle"
+              aria-expanded={!isFolded}
+              onClick={() => toggleFold(a.id)}
+            >
+              <svg className={`fold-icon ${isFolded ? '' : 'open'}`} viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <div className="grow">
                 <h3>{a.name}</h3>
                 <div className="muted small">
                   {ACCOUNT_TYPES[a.type]}
                   {a.institution && ` · ${a.institution}`}
+                  {isFolded && ` · ${rows.length} titre${rows.length > 1 ? 's' : ''}`}
                 </div>
               </div>
               <div className="num">
@@ -128,7 +160,9 @@ export function PortfolioView(p: Props) {
                   <Change {...change(s)} currency={cur} />
                 </div>
               </div>
-            </header>
+            </button>
+            {!isFolded && (
+            <>
             {rows.length === 0 && <p className="muted small pad">Aucun investissement sur cette plateforme.</p>}
             <ul className="lines">
               {rows.map((r) => {
@@ -220,6 +254,8 @@ export function PortfolioView(p: Props) {
                 Supprimer
               </button>
             </footer>
+            </>
+            )}
           </section>
         );
       })}
