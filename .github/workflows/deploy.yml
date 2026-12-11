@@ -37,6 +37,9 @@ jobs:
       - run: npm test
       - run: npm run lint
       - run: npm run build
+      - name: Sonde sources (temporaire)
+        if: github.event_name == 'pull_request'
+        run: node scripts/probe-sources.mjs || true
       - name: Données de marché
         run: node scripts/fetch-market.mjs dist/market.json || echo "::warning::Données de marché indisponibles"
       - uses: actions/upload-pages-artifact@v3
