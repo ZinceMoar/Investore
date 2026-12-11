@@ -1,6 +1,6 @@
 // Service worker : permet d'ouvrir l'application sans connexion.
 // Les données de l'utilisateur ne passent jamais par ici : elles restent dans le stockage du navigateur.
-const CACHE = 'investor-v2';
+const CACHE = 'investor-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest', './icon-192.png'])));
@@ -27,6 +27,21 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() => caches.match('./')),
+    );
+    return;
+  }
+  if (new URL(req.url).pathname.endsWith('.json')) {
+    // Cours de bourse (market.json, directory.json) : toujours le réseau, le cache seulement hors connexion.
+    event.respondWith(
+      fetch(req, { cache: 'no-store' })
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req)),
     );
     return;
   }

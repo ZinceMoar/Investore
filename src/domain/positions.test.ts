@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { derivePosition, quantityAt } from './positions';
 import { technicalSignal } from './signals';
-import { valueHolding, findQuote, type MarketData, type Quote } from './market';
+import { valueHolding, findQuote, priceFreshness, type MarketData, type Quote } from './market';
 import type { StoredHolding, Transaction } from './types';
 import { parsePortfolio } from '../storage/repository';
 // @ts-expect-error script Node sans types
@@ -168,5 +168,16 @@ describe('annuaire Euronext (script de marché)', () => {
     expect(Object.keys(d).sort()).toEqual(['FR0013341781', 'US88554D2053']);
     expect(d.FR0013341781).toEqual(['2CRSI', 'AL2SI', 'Euronext Growth Paris', 19.12, null]);
     expect(d.US88554D2053[1]).toBe('1DDD');
+  });
+});
+
+describe('fraîcheur des cours', () => {
+  const now = Date.parse('2026-12-11T15:00:00Z');
+  it('signale une ligne sans cours, un cours ancien ou une clôture', () => {
+    expect(priceFreshness({ live: false, priceUpdatedAt: '2026-12-11T14:59:00Z' }, now)).toBe('none');
+    expect(priceFreshness({ live: true, priceUpdatedAt: '2026-12-11T14:40:00Z' }, now)).toBe('fresh');
+    expect(priceFreshness({ live: true, priceUpdatedAt: '2026-12-09T16:30:00Z' }, now)).toBe('old');
+    const quote = { closeOnly: true } as Quote;
+    expect(priceFreshness({ live: true, priceUpdatedAt: '2026-12-11T14:59:00Z', quote }, now)).toBe('old');
   });
 });

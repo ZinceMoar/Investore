@@ -300,6 +300,10 @@ async function main(outFile, directoryFile) {
   await writeFile(outFile, JSON.stringify(data));
   console.log(`${Object.keys(quotes).length}/${UNIVERSE.length} cours, ${news.length} actualités.`);
   if (errors.length) console.log('Erreurs :\n' + errors.join('\n'));
+  // Contrôle : cours convertis (dollars) et cryptos, avec leur heure, pour vérifier la fraîcheur dans les journaux.
+  for (const q of Object.values(quotes)) {
+    if (q.currency !== 'EUR' || q.kind === 'Crypto') console.log(`  ${q.symbol} ${q.price} ${q.currency} @ ${q.updatedAt}`);
+  }
   if (directoryFile) {
     const items = await directory();
     await writeFile(directoryFile, JSON.stringify({ generatedAt: new Date().toISOString(), items }));
