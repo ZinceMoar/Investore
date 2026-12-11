@@ -187,3 +187,13 @@ describe('cours retrouvé par ISIN', () => {
     expect(valueHolding(h, market).value).toBeCloseTo(400 * 6.86);
   });
 });
+
+describe('annuaire Euronext', () => {
+  it('valorise un titre inconnu du catalogue grâce à son ISIN dans l’annuaire public', async () => {
+    const { valueHolding } = await import('./market');
+    const h = { ...derivePositions({ ...emptyPortfolio(), holdings: [{ id: 'h', accountId: 'a', name: '2CRSI', isin: 'FR0013341781', assetClass: 'ACTION' as const, currentPrice: 27.9, currency: 'EUR', priceUpdatedAt: '', createdAt: '' }], transactions: [{ id: 't', holdingId: 'h', type: 'BUY' as const, date: '2026-04-02', quantity: 10, price: 27.9, createdAt: '' }] })[0] };
+    const market = { generatedAt: '2026-12-11T15:00:00Z', quotes: {}, news: [], directory: { FR0013341781: ['2CRSI', 'AL2SI', 'Euronext Growth Paris', 19.12, null] as [string, string, string, number, null] } };
+    expect(valueHolding(h, market)).toMatchObject({ live: true, currentPrice: 19.12 });
+    expect(valueHolding(h, null)).toMatchObject({ live: false, currentPrice: 27.9 });
+  });
+});

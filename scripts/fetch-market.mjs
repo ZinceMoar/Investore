@@ -189,7 +189,67 @@ async function pool(items, size, fn) {
   return out;
 }
 
-async function main(outFile) {
+/** Lignes « ; » d'un export CSV Euronext (guillemets gérés). */
+export function parseEuronextCsv(text) {
+  const rows = [];
+  for (const line of text.split(/\r?\n/)) {
+    const cells = [];
+    let cell = '';
+    let q = false;
+    for (const c of line) {
+      if (c === '"') q = !q;
+      else if (c === ';' && !q) {
+        cells.push(cell.trim());
+        cell = '';
+      } else cell += c;
+    }
+    cells.push(cell.trim());
+    rows.push(cells);
+  }
+  return rows;
+}
+
+/** Ordre de préférence des places quand un titre est coté plusieurs fois. */
+const MARKET_RANK = ['Euronext Paris', 'Euronext Growth Paris', 'Euronext Amsterdam', 'Euronext Brussels', 'Euronext Milan', 'Euronext Global Equity Market', 'EuroTLX'];
+const rank = (m) => (MARKET_RANK.indexOf(m) + 1 || MARKET_RANK.length + 1);
+
+/**
+ * Annuaire public ISIN → dernier cours en euros de tous les titres cotés sur Euronext
+ * (actions européennes, et actions américaines cotées en euros). Le téléphone y cherche
+ * lui-même ses titres : la liste de ce que l'utilisateur détient ne sort jamais de l'appareil.
+ */
+export function buildDirectory(rows) {
+  const out = {};
+  for (const r of rows) {
+    const [name, isin, symbol, market, currency, , , , last, , , , , close, closeDate] = r;
+    if (!/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(isin ?? '') || currency !== 'EUR') continue;
+    const price = Number(last) || Number(close);
+    if (!Number.isFinite(price) || price <= 0) continue;
+    const prev = out[isin];
+    if (prev && rank(prev[2]) <= rank(market)) continue;
+    out[isin] = [name, symbol, market, price, closeDate || null];
+  }
+  return out;
+}
+
+const DIRECTORY_SOURCES = [
+  'https://live.euronext.com/en/pd_es/data/stocks/download?mics=dm_all_stock',
+  'https://live.euronext.com/en/pd_es/data/track/download?mics=dm_all_etf',
+];
+
+async function directory() {
+  const all = {};
+  for (const url of DIRECTORY_SOURCES) {
+    try {
+      Object.assign(all, buildDirectory(parseEuronextCsv(await get(url, 'text', 2))));
+    } catch (e) {
+      console.log(`Annuaire indisponible (${url}) : ${e.message}`);
+    }
+  }
+  return all;
+}
+
+async function main(outFile, directoryFile) {
   const errors = [];
   const quotes = {};
   await pool(UNIVERSE, 4, async (item) => {
@@ -230,9 +290,14 @@ async function main(outFile) {
   await writeFile(outFile, JSON.stringify(data));
   console.log(`${Object.keys(quotes).length}/${UNIVERSE.length} cours, ${news.length} actualités.`);
   if (errors.length) console.log('Erreurs :\n' + errors.join('\n'));
+  if (directoryFile) {
+    const items = await directory();
+    await writeFile(directoryFile, JSON.stringify({ generatedAt: new Date().toISOString(), items }));
+    console.log(`Annuaire : ${Object.keys(items).length} titres cotés en euros.`);
+  }
   if (Object.keys(quotes).length === 0) process.exitCode = 1;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  main(process.argv[2] ?? 'market.json');
+  main(process.argv[2] ?? 'market.json', process.argv[3]);
 }

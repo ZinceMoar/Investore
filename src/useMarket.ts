@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { MarketData } from './domain/market';
 
 /**
@@ -8,6 +8,14 @@ import type { MarketData } from './domain/market';
 export function useMarket() {
   const [market, setMarket] = useState<MarketData | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
+  const [directory, setDirectory] = useState<MarketData['directory']>();
+  // Annuaire de tous les titres cotés (une fois par ouverture : cours de clôture).
+  useEffect(() => {
+    fetch(`${import.meta.env.BASE_URL}directory.json`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && typeof d.items === 'object' && setDirectory(d.items))
+      .catch(() => {});
+  }, []);
   useEffect(() => {
     let alive = true;
     const load = () =>
@@ -32,5 +40,6 @@ export function useMarket() {
       clearInterval(timer);
     };
   }, []);
-  return { market, marketState: state };
+  const merged = useMemo(() => (market && directory ? { ...market, directory } : market), [market, directory]);
+  return { market: merged, marketState: state };
 }

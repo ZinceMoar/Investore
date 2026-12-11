@@ -33,6 +33,37 @@ export interface MarketData {
   generatedAt: string;
   quotes: Record<string, Quote>;
   news: NewsItem[];
+  /**
+   * Annuaire public ISIN → [nom, ticker, place, dernier cours en euros, date] de tous
+   * les titres cotés sur Euronext (fichier directory.json). Le téléphone y cherche ses
+   * propres titres : rien ne part vers un serveur.
+   */
+  directory?: Record<string, [string, string, string, number, string | null]>;
+}
+
+/** Cours tiré de l'annuaire Euronext (cours de clôture, sans indicateurs). */
+function fromDirectory(market: MarketData | null, isin: string | undefined): Quote | undefined {
+  const d = isin ? market?.directory?.[isin] : undefined;
+  if (!d) return undefined;
+  const [name, symbol, place, price] = d;
+  return {
+    symbol,
+    name: `${name} (${place})`,
+    kind: 'Annuaire',
+    currency: 'EUR',
+    updatedAt: market!.generatedAt,
+    price,
+    previousClose: null,
+    changePct: null,
+    perf1mPct: null,
+    perfYtdPct: null,
+    perf1yPct: null,
+    sma50: null,
+    sma200: null,
+    rsi14: null,
+    high52: null,
+    low52: null,
+  };
 }
 
 /** Variantes usuelles d'un ticker saisi par l'utilisateur (CW8 → CW8.PA, BTC → BTC-EUR…). */
@@ -58,7 +89,7 @@ export interface Valued extends Holding {
 /** Valorise une ligne avec le cours du marché quand il est connu et dans la même devise. */
 export function valueHolding(h: Holding, market: MarketData | null): Valued {
   // Sans ticker saisi, l'ISIN (repris d'un import) suffit à retrouver le cours.
-  const quote = findQuote(market, h.symbol) ?? findQuote(market, findByIsin(h.isin)?.symbol);
+  const quote = findQuote(market, h.symbol) ?? findQuote(market, findByIsin(h.isin)?.symbol) ?? fromDirectory(market, h.isin);
   const live = !!quote && quote.price !== null && quote.currency === h.currency;
   const price = live ? quote!.price! : h.currentPrice;
   const value = h.quantity * price;
