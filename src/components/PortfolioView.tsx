@@ -82,7 +82,7 @@ export function PortfolioView(p: Props) {
           <span className="num">
             <span className="strong">{formatMoney(r.value, r.currency)}</span>
             <span className="small">
-              {c.amount === undefined ? <span className="muted">—</span> : <span className={toneOf(c.amount)}>{formatPercent(c.pct ?? 0)}</span>}
+              <Change amount={c.amount} pct={c.pct} currency={r.currency} />
             </span>
           </span>
           <span className={`chev ${isOpen ? 'up' : ''}`} aria-hidden="true" />
