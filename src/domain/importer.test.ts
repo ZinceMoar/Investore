@@ -197,3 +197,25 @@ describe('annuaire Euronext', () => {
     expect(valueHolding(h, null)).toMatchObject({ live: false, currentPrice: 27.9 });
   });
 });
+
+describe('cours en dollars pour une ligne en euros', () => {
+  const q = (symbol: string, currency: string, price: number) => ({ symbol, name: '', kind: 'Action', currency, updatedAt: null, price, previousClose: price, changePct: null, perf1mPct: null, perfYtdPct: null, perf1yPct: null, sma50: null, sma200: null, rsi14: null, high52: null, low52: null });
+  const line = { id: 'h', accountId: 'a', name: 'Microsoft', symbol: 'MSFT', isin: 'US5949181045', assetClass: 'ACTION' as const, currentPrice: 434.3, priceUpdatedAt: '', createdAt: '', currency: 'EUR', quantity: 2 };
+
+  it('convertit le cours en euros avec le taux EUR/USD au lieu de garder le prix d’achat', async () => {
+    const { valueHolding } = await import('./market');
+    const market = { generatedAt: '', news: [], quotes: { MSFT: q('MSFT', 'USD', 480), 'EURUSD=X': q('EURUSD=X', 'USD', 1.2) } };
+    expect(valueHolding(line, market)).toMatchObject({ live: true, currentPrice: 400, value: 800 });
+  });
+
+  it('préfère une cotation déjà en euros (annuaire Euronext)', async () => {
+    const { valueHolding } = await import('./market');
+    const market = {
+      generatedAt: '',
+      news: [],
+      quotes: { MSFT: q('MSFT', 'USD', 480), 'EURUSD=X': q('EURUSD=X', 'USD', 1.2) },
+      directory: { US5949181045: ['MICROSOFT', '1MSFT', 'Euronext Global Equity Market', 405, null] as [string, string, string, number, null] },
+    };
+    expect(valueHolding(line, market).currentPrice).toBe(405);
+  });
+});

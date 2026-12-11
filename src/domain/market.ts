@@ -87,15 +87,31 @@ export interface Valued extends Holding {
 }
 
 /** Valorise une ligne avec le cours du marché quand il est connu et dans la même devise. */
+/** Taux de conversion d'une devise de cotation vers la devise de la ligne (via EUR/USD). */
+function fxRate(market: MarketData | null, from: string | null, to: string): number | undefined {
+  if (!from || from === to) return from ? 1 : undefined;
+  const eurusd = market?.quotes['EURUSD=X']?.price;
+  if (!eurusd) return undefined;
+  if (from === 'USD' && to === 'EUR') return 1 / eurusd;
+  if (from === 'EUR' && to === 'USD') return eurusd;
+  return undefined;
+}
+
+/** Valorise une ligne avec le cours du marché, converti dans la devise de la ligne si besoin. */
 export function valueHolding(h: Holding, market: MarketData | null): Valued {
   // Sans ticker saisi, l'ISIN (repris d'un import) suffit à retrouver le cours.
-  const quote = findQuote(market, h.symbol) ?? findQuote(market, findByIsin(h.isin)?.symbol) ?? fromDirectory(market, h.isin);
-  const live = !!quote && quote.price !== null && quote.currency === h.currency;
-  const price = live ? quote!.price! : h.currentPrice;
+  const candidates = [findQuote(market, h.symbol), findQuote(market, findByIsin(h.isin)?.symbol), fromDirectory(market, h.isin)].filter(
+    (q): q is Quote => !!q && q.price !== null,
+  );
+  // Une cotation dans la devise de la ligne d'abord (ex. Nvidia en euros), sinon une cotation convertie (dollars → euros).
+  const quote = candidates.find((q) => q.currency === h.currency) ?? candidates.find((q) => fxRate(market, q.currency, h.currency));
+  const rate = quote ? fxRate(market, quote.currency, h.currency) : undefined;
+  const live = !!quote && rate !== undefined;
+  const price = live ? quote!.price! * rate! : h.currentPrice;
   const value = h.quantity * price;
   const cost = h.unitCost === undefined ? undefined : h.quantity * h.unitCost;
   const gain = cost === undefined ? undefined : value - cost;
-  const prev = live ? quote!.previousClose : null;
+  const prev = live && quote!.previousClose ? quote!.previousClose * rate! : null;
   return {
     ...h,
     currentPrice: price,

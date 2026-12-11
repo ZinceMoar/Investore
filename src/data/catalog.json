@@ -467,7 +467,8 @@
 "symbol": "SAF.PA",
 "name": "Safran",
 "assetClass": "ACTION",
-"currency": "EUR"
+"currency": "EUR",
+"isin": "FR0000073272"
 },
 {
 "symbol": "SGO.PA",
@@ -615,7 +616,8 @@
 "symbol": "MSFT",
 "name": "Microsoft",
 "assetClass": "ACTION",
-"currency": "USD"
+"currency": "USD",
+"isin": "US5949181045"
 },
 {
 "symbol": "NVDA",
@@ -627,7 +629,8 @@
 "symbol": "AMZN",
 "name": "Amazon",
 "assetClass": "ACTION",
-"currency": "USD"
+"currency": "USD",
+"isin": "US0231351067"
 },
 {
 "symbol": "GOOGL",
@@ -636,7 +639,8 @@
 "currency": "USD",
 "aliases": [
 "Google"
-]
+],
+"isin": "US02079K3059"
 },
 {
 "symbol": "META",
@@ -768,7 +772,8 @@
 "symbol": "ORCL",
 "name": "Oracle",
 "assetClass": "ACTION",
-"currency": "USD"
+"currency": "USD",
+"isin": "US68389X1054"
 },
 {
 "symbol": "CRM",
@@ -886,6 +891,17 @@
 "currency": "EUR",
 "aliases": [
 "LTC"
+]
+},
+{
+"symbol": "3GOL.MI",
+"name": "WisdomTree Gold 3x Daily Leveraged",
+"assetClass": "MATIERE_PREMIERE",
+"currency": "EUR",
+"isin": "IE00B8HGT870",
+"aliases": [
+"Gold 3x",
+"Or x3"
 ]
 }
 ]
