@@ -67,6 +67,84 @@ export function PortfolioView(p: Props) {
   const rowChange = (r: Valued) =>
     mode === 'total' ? { amount: r.gain, pct: r.gainPct } : { amount: r.dayChange, pct: r.dayChangePct };
 
+  const renderRow = (r: Valued) => {
+    const isOpen = open === r.id;
+    const c = rowChange(r);
+    return (
+      <li key={r.id} className={isOpen ? 'open' : ''}>
+        <button className="line" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.id)}>
+          <span className="line-name">
+            <span className="strong">{r.name}</span>
+            <span className="muted small">
+              {formatNumber(r.quantity)} × {formatMoney(r.currentPrice, r.currency)}
+            </span>
+          </span>
+          <span className="num">
+            <span className="strong">{formatMoney(r.value, r.currency)}</span>
+            <span className="small">
+              {c.amount === undefined ? <span className="muted">—</span> : <span className={toneOf(c.amount)}>{formatPercent(c.pct ?? 0)}</span>}
+            </span>
+          </span>
+          <span className={`chev ${isOpen ? 'up' : ''}`} aria-hidden="true" />
+        </button>
+        {isOpen && (
+          <div className="detail">
+            {r.quote?.spark && <Sparkline values={r.quote.spark} up={(r.quote.perf1yPct ?? 0) >= 0} />}
+            <dl>
+              <dt>Quantité</dt>
+              <dd>{formatNumber(r.quantity)}</dd>
+              <dt>Prix de revient moyen</dt>
+              <dd>{r.unitCost === undefined ? '—' : formatMoney(r.unitCost, r.currency)}</dd>
+              <dt>Cours</dt>
+              <dd>
+                {formatMoney(r.currentPrice, r.currency)}
+                <div className="muted small">
+                  {r.live ? 'cours du marché' : 'saisi'} au {formatDate(r.priceUpdatedAt)}
+                </div>
+              </dd>
+              <dt>Montant investi</dt>
+              <dd>{r.cost === undefined ? '—' : formatMoney(r.cost, r.currency)}</dd>
+              <dt>Depuis l'achat</dt>
+              <dd>
+                <Change amount={r.gain} pct={r.gainPct} currency={r.currency} />
+              </dd>
+              <dt>Aujourd'hui</dt>
+              <dd>
+                <Change amount={r.dayChange} pct={r.dayChangePct} currency={r.currency} />
+              </dd>
+              {r.realizedGain !== undefined && (
+                <>
+                  <dt>Plus-value encaissée</dt>
+                  <dd>
+                    <Change amount={r.realizedGain} currency={r.currency} />
+                  </dd>
+                </>
+              )}
+              <dt>Classe</dt>
+              <dd>
+                {ASSET_CLASSES[r.assetClass]}
+                {r.symbol && <span className="muted"> · {r.symbol}</span>}
+              </dd>
+            </dl>
+            {r.notes && <p className="muted small">{r.notes}</p>}
+            <div className="actions">
+              <button className="buy" onClick={() => p.onTrade(r, 'BUY')}>
+                Acheter
+              </button>
+              <button className="sell" onClick={() => p.onTrade(r, 'SELL')}>
+                Vendre
+              </button>
+              <button onClick={() => p.onEditHolding(r)}>Modifier</button>
+              <button className="danger" onClick={() => p.onDeleteHolding(r)}>
+                Supprimer
+              </button>
+            </div>
+          </div>
+        )}
+      </li>
+    );
+  };
+
   if (p.accounts.length === 0) {
     return (
       <div className="empty">
@@ -135,6 +213,12 @@ export function PortfolioView(p: Props) {
         const cur = rows[0]?.currency ?? p.currency;
         const s = sum(rows, cur);
         const isFolded = folded.has(a.id);
+        // Second niveau : regroupement par classe d'actif quand la plateforme en contient plusieurs.
+        const byCls = new Map<string, Valued[]>();
+        for (const r of rows) byCls.set(r.assetClass, [...(byCls.get(r.assetClass) ?? []), r]);
+        const groups = [...byCls.entries()]
+          .map(([cls, list]) => ({ cls, rows: list, value: list.reduce((t, r) => t + r.value, 0) }))
+          .sort((x, y) => y.value - x.value);
         return (
           <section key={a.id} className={`platform ${isFolded ? 'folded' : ''}`}>
             <button
@@ -165,83 +249,35 @@ export function PortfolioView(p: Props) {
             <>
             {rows.length === 0 && <p className="muted small pad">Aucun investissement sur cette plateforme.</p>}
             <ul className="lines">
-              {rows.map((r) => {
-                const isOpen = open === r.id;
-                const c = rowChange(r);
-                return (
-                  <li key={r.id} className={isOpen ? 'open' : ''}>
-                    <button className="line" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.id)}>
-                      <span className="line-name">
-                        <span className="strong">{r.name}</span>
-                        <span className="muted small">
-                          {formatNumber(r.quantity)} × {formatMoney(r.currentPrice, r.currency)}
-                        </span>
-                      </span>
-                      <span className="num">
-                        <span className="strong">{formatMoney(r.value, r.currency)}</span>
-                        <span className="small">
-                          {c.amount === undefined ? <span className="muted">—</span> : <span className={toneOf(c.amount)}>{formatPercent(c.pct ?? 0)}</span>}
-                        </span>
-                      </span>
-                      <span className={`chev ${isOpen ? 'up' : ''}`} aria-hidden="true" />
-                    </button>
-                    {isOpen && (
-                      <div className="detail">
-                        {r.quote?.spark && <Sparkline values={r.quote.spark} up={(r.quote.perf1yPct ?? 0) >= 0} />}
-                        <dl>
-                          <dt>Quantité</dt>
-                          <dd>{formatNumber(r.quantity)}</dd>
-                          <dt>Prix de revient moyen</dt>
-                          <dd>{r.unitCost === undefined ? '—' : formatMoney(r.unitCost, r.currency)}</dd>
-                          <dt>Cours</dt>
-                          <dd>
-                            {formatMoney(r.currentPrice, r.currency)}
-                            <div className="muted small">
-                              {r.live ? 'cours du marché' : 'saisi'} au {formatDate(r.priceUpdatedAt)}
-                            </div>
-                          </dd>
-                          <dt>Montant investi</dt>
-                          <dd>{r.cost === undefined ? '—' : formatMoney(r.cost, r.currency)}</dd>
-                          <dt>Depuis l'achat</dt>
-                          <dd>
-                            <Change amount={r.gain} pct={r.gainPct} currency={r.currency} />
-                          </dd>
-                          <dt>Aujourd'hui</dt>
-                          <dd>
-                            <Change amount={r.dayChange} pct={r.dayChangePct} currency={r.currency} />
-                          </dd>
-                          {r.realizedGain !== undefined && (
-                            <>
-                              <dt>Plus-value encaissée</dt>
-                              <dd>
-                                <Change amount={r.realizedGain} currency={r.currency} />
-                              </dd>
-                            </>
-                          )}
-                          <dt>Classe</dt>
-                          <dd>
-                            {ASSET_CLASSES[r.assetClass]}
-                            {r.symbol && <span className="muted"> · {r.symbol}</span>}
-                          </dd>
-                        </dl>
-                        {r.notes && <p className="muted small">{r.notes}</p>}
-                        <div className="actions">
-                          <button className="buy" onClick={() => p.onTrade(r, 'BUY')}>
-                            Acheter
-                          </button>
-                          <button className="sell" onClick={() => p.onTrade(r, 'SELL')}>
-                            Vendre
-                          </button>
-                          <button onClick={() => p.onEditHolding(r)}>Modifier</button>
-                          <button className="danger" onClick={() => p.onDeleteHolding(r)}>
-                            Supprimer
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
+              {groups.length > 1
+                ? groups.map((g) => {
+                    const gKey = `${a.id}:${g.cls}`;
+                    const gFolded = folded.has(gKey);
+                    const gs = sum(g.rows, cur);
+                    return (
+                      <li key={g.cls} className="group">
+                        <button type="button" className="group-toggle" aria-expanded={!gFolded} onClick={() => toggleFold(gKey)}>
+                          <svg className={`fold-icon small ${gFolded ? '' : 'open'}`} viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
+                          <span className="line-name">
+                            <span className="strong">{ASSET_CLASSES[g.cls as AssetClass] ?? g.cls}</span>
+                            <span className="muted small">
+                              {g.rows.length} titre{g.rows.length > 1 ? 's' : ''}
+                            </span>
+                          </span>
+                          <span className="num">
+                            <span className="strong">{formatMoney(gs.value, cur)}</span>
+                            <span className="small">
+                              <Change {...change(gs)} currency={cur} />
+                            </span>
+                          </span>
+                        </button>
+                        {!gFolded && <ul className="lines sub-lines">{g.rows.map(renderRow)}</ul>}
+                      </li>
+                    );
+                  })
+                : rows.map(renderRow)}
             </ul>
             <footer className="platform-foot">
               <button className="link" onClick={() => p.onAddHolding(a.id)}>
