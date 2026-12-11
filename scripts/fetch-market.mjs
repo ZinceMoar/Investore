@@ -106,17 +106,26 @@ async function symbolForIsin(isin) {
 }
 
 async function quote(item) {
+  let first;
   try {
-    const q = await quoteOf(item, item.symbol);
-    if (!item.isin || q.currency === 'EUR') return q;
+    first = await quoteOf(item, item.symbol);
+    if (!item.isin || first.currency === 'EUR') return first;
   } catch (e) {
     if (!item.isin) throw e;
   }
-  // Ticker absent ou pas en euros : on cherche la cotation en euros par l'ISIN.
-  const alt = await symbolForIsin(item.isin);
-  if (!alt || alt === item.symbol) throw new Error(`aucune cotation en euros trouvée pour ${item.isin}`);
-  console.log(`${item.symbol} → ${alt} (par ISIN)`);
-  return { ...(await quoteOf(item, alt)), symbol: item.symbol };
+  // Ticker absent ou pas en euros : on cherche une cotation en euros par l'ISIN, sinon on garde l'autre devise
+  // (l'appli convertit avec le taux EUR/USD).
+  try {
+    const alt = await symbolForIsin(item.isin);
+    if (alt && alt !== item.symbol) {
+      console.log(`${item.symbol} → ${alt} (par ISIN)`);
+      return { ...(await quoteOf(item, alt)), symbol: item.symbol };
+    }
+  } catch (e) {
+    if (!first) throw e;
+  }
+  if (first) return first;
+  throw new Error(`aucune cotation trouvée pour ${item.isin}`);
 }
 
 async function quoteOf(item, symbol) {
