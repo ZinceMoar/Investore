@@ -217,3 +217,12 @@ describe('symboles Yahoo de l’annuaire', () => {
     expect(sparkQuotes({ spark: { result: [{ symbol: 'A.PA', response: [{ meta: { regularMarketPrice: 2, regularMarketTime: 10, currency: 'EUR' } }] }] } })).toEqual({ 'A.PA': [2, 10, 'EUR'] });
   });
 });
+
+describe('annuaire sur plusieurs fichiers', () => {
+  it('garde Paris même si EuroTLX arrive dans un second fichier', () => {
+    const head = 'Name;ISIN;Symbol;Market;Currency;Open;High;low;last;t;tz;v;to;close;cd\n';
+    const all = buildDirectory(parseEuronextCsv(head + 'TOTALENERGIES;FR0000120271;TTE;"Euronext Paris";EUR;1;1;1;60;x;CET;1;1;60;'));
+    buildDirectory(parseEuronextCsv(head + 'TOTALENERGIES;FR0000120271;4TTE;EuroTLX;EUR;1;1;1;81;x;CET;1;1;81;'), all);
+    expect(all.FR0000120271[1]).toBe('TTE');
+  });
+});

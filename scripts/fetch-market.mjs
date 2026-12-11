@@ -227,8 +227,7 @@ const rank = (m) => (MARKET_RANK.indexOf(m) + 1 || MARKET_RANK.length + 1);
  * (actions européennes, et actions américaines cotées en euros). Le téléphone y cherche
  * lui-même ses titres : la liste de ce que l'utilisateur détient ne sort jamais de l'appareil.
  */
-export function buildDirectory(rows) {
-  const out = {};
+export function buildDirectory(rows, out = {}) {
   for (const r of rows) {
     const [name, isin, symbol, market, currency, , , , last, , , , , close, closeDate] = r;
     if (!/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(isin ?? '') || currency !== 'EUR') continue;
@@ -317,7 +316,8 @@ async function directory() {
   const all = {};
   for (const url of DIRECTORY_SOURCES) {
     try {
-      Object.assign(all, buildDirectory(parseEuronextCsv(await get(url, 'text', 2))));
+      // Même tri des places d'un fichier à l'autre (un titre de Paris ne doit pas être remplacé par EuroTLX).
+      buildDirectory(parseEuronextCsv(await get(url, 'text', 2)), all);
     } catch (e) {
       console.log(`Annuaire indisponible (${url}) : ${e.message}`);
     }
