@@ -4,13 +4,13 @@ import { BottomNav, type Tab } from './components/BottomNav';
 import { ConfirmDialog, type ConfirmRequest } from './components/ConfirmDialog';
 import { HistoryView } from './components/HistoryView';
 import { HoldingForm } from './components/HoldingForm';
-import { ImportDialog, type ImportTarget } from './components/ImportDialog';
+import { ImportDialog } from './components/ImportDialog';
 import { PortfolioView } from './components/PortfolioView';
 import { RecommendationsView } from './components/RecommendationsView';
 import { TransactionForm } from './components/TransactionForm';
 import { backupDue, lastBackupAt, markBackupDone } from './backupReminder';
 import { formatDate } from './domain/format';
-import { applyImport, type ParsedImport } from './domain/importer';
+import { applyImport, type ImportTarget, type ParsedImport } from './domain/importer';
 import { valueHolding } from './domain/market';
 import type { Account, Holding, Transaction, TransactionType } from './domain/types';
 import { parsePortfolio } from './storage/repository';
@@ -99,14 +99,21 @@ export default function App() {
     }
   };
 
-  const importFrom = (target: ImportTarget, parsed: ParsedImport) => {
-    let base = data;
-    let accountId: string;
-    if ('create' in target) {
-      accountId = crypto.randomUUID();
-      base = { ...data, accounts: [...data.accounts, { ...target.create, id: accountId, createdAt: new Date().toISOString() }] };
-    } else accountId = target.accountId;
-    const { data: next, summary } = applyImport(base, accountId, parsed.rows);
+  const importFrom = (groups: { target: ImportTarget; rows: ParsedImport['rows'] }[]) => {
+    let next = data;
+    const summary = { newHoldings: 0, newTransactions: 0, duplicates: 0 };
+    for (const { target, rows } of groups) {
+      let accountId: string;
+      if ('create' in target) {
+        accountId = crypto.randomUUID();
+        next = { ...next, accounts: [...next.accounts, { ...target.create, id: accountId, createdAt: new Date().toISOString() }] };
+      } else accountId = target.accountId;
+      const r = applyImport(next, accountId, rows);
+      next = r.data;
+      summary.newHoldings += r.summary.newHoldings;
+      summary.newTransactions += r.summary.newTransactions;
+      summary.duplicates += r.summary.duplicates;
+    }
     p.replaceAll(next);
     setDialog(null);
     go('portefeuille');
@@ -238,7 +245,7 @@ export default function App() {
         />
       )}
       {dialog?.kind === 'import' && (
-        <ImportDialog accounts={data.accounts} onImport={importFrom} onClose={() => setDialog(null)} />
+        <ImportDialog data={data} onImport={importFrom} onClose={() => setDialog(null)} />
       )}
       {ask && <ConfirmDialog request={ask} onClose={() => setAsk(null)} />}
     </div>
