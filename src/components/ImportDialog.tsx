@@ -1,11 +1,21 @@
 import { useMemo, useState, type ChangeEvent } from 'react';
 import { formatMoney, formatNumber } from '../domain/format';
-import { FIELDS, parseImport, sanitize, previewPositions, type ColumnMap, type Field, type ParsedImport } from '../domain/importer';
-import { ACCOUNT_TYPES, type Account, type AccountType } from '../domain/types';
-import type { AccountInput } from '../usePortfolio';
+import {
+  autoTargets,
+  FIELDS,
+  parseImport,
+  previewPositions,
+  sanitize,
+  type ColumnMap,
+  type Field,
+  type ImportGroup,
+  type ImportTarget,
+  type ParsedImport,
+} from '../domain/importer';
+import { ACCOUNT_TYPES, type AccountType, type PortfolioData } from '../domain/types';
 import { Modal } from './Modal';
 
-export type ImportTarget = { accountId: string } | { create: AccountInput };
+export type { ImportGroup };
 
 interface Preset {
   key: string;
@@ -15,59 +25,44 @@ interface Preset {
 }
 
 const PRESETS: Preset[] = [
-  { key: 'tr-cto', institution: 'Trade Republic', type: 'CTO', label: 'Trade Republic · Compte-titres' },
+  { key: 'tr-cto', institution: 'Trade Republic', type: 'CTO', label: 'Trade Republic' },
   { key: 'tr-pea', institution: 'Trade Republic', type: 'PEA', label: 'Trade Republic · PEA' },
   { key: 'bourso-pea', institution: 'Boursorama', type: 'PEA', label: 'Boursorama · PEA' },
   { key: 'bourso-cto', institution: 'Boursorama', type: 'CTO', label: 'Boursorama · Compte-titres' },
 ];
 
-function Help({ institution }: { institution: string }) {
-  const i = institution.toLowerCase();
-  if (i.includes('trade republic')) {
-    return (
-      <div className="hint">
-        <strong>Depuis l'appli Trade Republic :</strong> touchez votre profil (en haut à droite) › <em>Relevés</em> ›{' '}
-        <em>Export des transactions</em>, choisissez « depuis le début », touchez <em>Créer</em> puis enregistrez le fichier.
-        Choisissez-le ensuite ci-dessous. Si l'option n'apparaît pas, mettez l'appli à jour.
-      </div>
-    );
-  }
-  if (i.includes('bourso')) {
-    return (
-      <div className="hint">
-        <strong>Depuis le site Boursorama</strong> (plus simple que l'appli) : ouvrez votre PEA ou compte-titres, onglet{' '}
-        <em>Positions</em>. Sélectionnez le tableau avec la souris (du titre « Libellé » jusqu'à la dernière ligne), copiez-le, puis
-        collez-le dans la case ci-dessous. Vous pouvez faire de même avec l'onglet <em>Mouvements</em> pour reprendre l'historique.
-        Si un bouton « Exporter » ou « Télécharger » est proposé, vous pouvez aussi choisir ce fichier.
-      </div>
-    );
-  }
+function Help() {
   return (
     <div className="hint">
-      Exportez l'historique ou la liste des positions depuis votre application (fichier CSV), ou copiez-collez le tableau depuis son
-      site.
+      <p>
+        <strong>Trade Republic :</strong> dans l'appli, profil (en haut à droite) › <em>Relevés</em> › <em>Export des transactions</em>,
+        « depuis le début », <em>Créer</em>, puis enregistrez le fichier et choisissez-le ici.
+      </p>
+      <p>
+        <strong>Boursorama :</strong> sur le site, ouvrez votre PEA ou compte-titres, onglet <em>Positions</em> (ou <em>Mouvements</em>),
+        copiez le tableau et collez-le ici.
+      </p>
     </div>
   );
 }
 
 interface Props {
-  accounts: Account[];
-  onImport: (target: ImportTarget, parsed: ParsedImport) => void;
+  data: PortfolioData;
+  onImport: (groups: { target: ImportTarget; rows: ParsedImport['rows'] }[]) => void;
   onClose: () => void;
 }
 
-export function ImportDialog({ accounts, onImport, onClose }: Props) {
-  const [target, setTarget] = useState(accounts[0]?.id ?? PRESETS[0].key);
+export function ImportDialog({ data, onImport, onClose }: Props) {
+  const accounts = data.accounts;
+  /** Plateformes changées à la main, par groupe : id de plateforme ou clé de modèle. */
+  const [override, setOverride] = useState<Record<number, string>>({});
+  const [changing, setChanging] = useState(false);
   const [text, setText] = useState('');
   const [fileName, setFileName] = useState('');
   const [parsed, setParsed] = useState<ParsedImport | null>(null);
   const [cols, setCols] = useState<ColumnMap | null>(null);
   const [error, setError] = useState('');
   const [removed, setRemoved] = useState<string[]>([]);
-
-  const preset = PRESETS.find((p) => p.key === target);
-  const account = accounts.find((a) => a.id === target);
-  const institution = preset?.institution ?? account?.institution ?? account?.name ?? '';
 
   const analyse = (input: string) => {
     setError('');
@@ -116,12 +111,25 @@ export function ImportDialog({ accounts, onImport, onClose }: Props) {
 
   const setCol = (f: Field, v: number) => setCols((c) => (c ? { ...c, [f]: v } : c));
 
+  const groups = useMemo(() => (result ? autoTargets(data, result) : []), [data, result]);
+  const targetOf = (g: ImportGroup, i: number): ImportTarget | undefined => {
+    const v = override[i];
+    if (!v) return g.target;
+    const preset = PRESETS.find((p) => p.key === v);
+    return preset ? { create: { name: preset.label, institution: preset.institution, type: preset.type } } : { accountId: v };
+  };
+  const valueOf = (t: ImportTarget | undefined) =>
+    !t ? '' : 'accountId' in t ? t.accountId : (PRESETS.find((p) => p.institution === t.create.institution && p.type === t.create.type)?.key ?? '');
+  const labelOf = (t: ImportTarget) => {
+    if ('create' in t) return `${t.create.name} (nouvelle plateforme)`;
+    const a = accounts.find((x) => x.id === t.accountId);
+    return a ? `${a.name} (${ACCOUNT_TYPES[a.type]})` : '';
+  };
+  const ready = result && result.rows.length > 0 && groups.every((g, i) => targetOf(g, i));
+
   const submit = () => {
-    if (!result || result.rows.length === 0) return;
-    const t: ImportTarget = preset
-      ? { create: { name: preset.label, institution: preset.institution, type: preset.type } }
-      : { accountId: target };
-    onImport(t, result);
+    if (!ready) return;
+    onImport(groups.map((g, i) => ({ target: targetOf(g, i)!, rows: g.rows })));
   };
 
   const skipped = result ? Object.entries(result.skipped) : [];
@@ -132,29 +140,7 @@ export function ImportDialog({ accounts, onImport, onClose }: Props) {
         <p className="muted small">
           Le fichier est lu uniquement sur cet appareil : rien n'est envoyé sur Internet.
         </p>
-        <label>
-          Vers quelle plateforme ?
-          <select value={target} onChange={(e) => setTarget(e.target.value)}>
-            {accounts.length > 0 && (
-              <optgroup label="Mes plateformes">
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({ACCOUNT_TYPES[a.type]})
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            <optgroup label="Créer une nouvelle plateforme">
-              {PRESETS.map((p) => (
-                <option key={p.key} value={p.key}>
-                  {p.label}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-        </label>
-
-        <Help institution={institution} />
+        {!result && <Help />}
 
         <label>
           Fichier exporté (CSV)
@@ -206,6 +192,47 @@ export function ImportDialog({ accounts, onImport, onClose }: Props) {
                 Informations bancaires écartées sans être enregistrées : {removed.join(', ')}.
               </p>
             )}
+
+            {groups.map((g, i) => {
+              const t = targetOf(g, i);
+              const open = changing || !t;
+              return (
+                <div key={i} className="hint">
+                  {t && !open && (
+                    <p>
+                      Sera importé dans : <strong>{labelOf(t)}</strong>{' '}
+                      <button type="button" className="link" onClick={() => setChanging(true)}>
+                        Changer
+                      </button>
+                    </p>
+                  )}
+                  {open && (
+                    <label>
+                      {t ? 'Importer dans' : 'Dans quelle plateforme importer ces lignes ?'}
+                      <select value={valueOf(t)} onChange={(e) => setOverride((o) => ({ ...o, [i]: e.target.value }))}>
+                        {!t && <option value="">Choisir…</option>}
+                        {accounts.length > 0 && (
+                          <optgroup label="Mes plateformes">
+                            {accounts.map((a) => (
+                              <option key={a.id} value={a.id}>
+                                {a.name} ({ACCOUNT_TYPES[a.type]})
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        <optgroup label="Créer une nouvelle plateforme">
+                          {PRESETS.map((p) => (
+                            <option key={p.key} value={p.key}>
+                              {p.label}
+                            </option>
+                          ))}
+                        </optgroup>
+                      </select>
+                    </label>
+                  )}
+                </div>
+              );
+            })}
 
             {result.format === 'generic' && cols && (
               <details open={result.rows.length === 0}>
@@ -265,7 +292,7 @@ export function ImportDialog({ accounts, onImport, onClose }: Props) {
             Annuler
           </button>
           {result && (
-            <button type="button" className="primary" disabled={result.rows.length === 0} onClick={submit}>
+            <button type="button" className="primary" disabled={!ready} onClick={submit}>
               Importer
             </button>
           )}

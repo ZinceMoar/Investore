@@ -142,3 +142,33 @@ describe('vrai export Trade Republic (format 2026)', () => {
     expect(parseImport(sheet).rows[0]).toMatchObject({ date: '2025-10-30', quantity: 1.399462, price: 178.6, fees: 1 });
   });
 });
+
+describe('choix automatique de la plateforme', () => {
+  it('range un export Trade Republic dans la plateforme Trade Republic, ou la crée', async () => {
+    const { autoTargets } = await import('./importer');
+    const p = parseImport(TR);
+    expect(autoTargets(emptyPortfolio(), p)).toEqual([
+      { rows: p.rows, target: { create: { name: 'Trade Republic', institution: 'Trade Republic', type: 'CTO' } } },
+    ]);
+    const data: PortfolioData = {
+      ...emptyPortfolio(),
+      accounts: [
+        { id: 'pea', name: 'PEA Bourso', institution: 'Boursorama', type: 'PEA', createdAt: '' },
+        { id: 'tr', name: 'Mon TR', institution: 'trade republic', type: 'CTO', createdAt: '' },
+      ],
+    };
+    expect(autoTargets(data, p)[0].target).toEqual({ accountId: 'tr' });
+  });
+
+  it("devine la plateforme d'un tableau d'après les titres déjà détenus", async () => {
+    const { autoTargets } = await import('./importer');
+    const pasted = parseImport('Libellé\tQuantité\tPRU\nAir Liquide\t12\t150,20');
+    const accounts = [
+      { id: 'a', name: 'A', institution: '', type: 'PEA' as const, createdAt: '' },
+      { id: 'b', name: 'B', institution: '', type: 'CTO' as const, createdAt: '' },
+    ];
+    expect(autoTargets({ ...emptyPortfolio(), accounts }, pasted)[0].target).toBeUndefined();
+    const holdings = [{ id: 'h', accountId: 'b', name: 'AIR LIQUIDE', assetClass: 'ACTION' as const, currentPrice: 1, currency: 'EUR', priceUpdatedAt: '', createdAt: '' }];
+    expect(autoTargets({ ...emptyPortfolio(), accounts, holdings }, pasted)[0].target).toEqual({ accountId: 'b' });
+  });
+});

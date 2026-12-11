@@ -4,7 +4,7 @@
  * Tout est analysé ici, dans le navigateur : rien n'est envoyé ailleurs.
  */
 import { searchCatalog } from './catalog';
-import type { AssetClass, PortfolioData, StoredHolding, Transaction, TransactionType } from './types';
+import type { Account, AccountType, AssetClass, PortfolioData, StoredHolding, Transaction, TransactionType } from './types';
 import { today } from './types';
 
 // ---------------------------------------------------------------------------
@@ -210,7 +210,7 @@ const SENSITIVE_RE =
   /\b(iban|bic|swift|rib|counterparty\w*|beneficiaire|benef\w*|emetteur|donneur|payment reference|reference virement|ref virement|mcc\w*|card\w*|carte|transaction id|id transaction|account number|numero de compte|n de compte|titulaire)\b/;
 
 /** Colonnes de l'export Trade Republic utiles à l'import ; toutes les autres sont écartées. */
-const TR_KEEP = new Set(['datetime', 'date', 'category', 'type', 'asset_class', 'name', 'symbol', 'shares', 'price', 'amount', 'fee', 'tax', 'currency']);
+const TR_KEEP = new Set(['datetime', 'date', 'account_type', 'category', 'type', 'asset_class', 'name', 'symbol', 'shares', 'price', 'amount', 'fee', 'tax', 'currency']);
 
 const toTsv = (table: string[][]) => table.map((r) => r.map((c) => c.replace(/[\t\n]/g, ' ').replace(/"/g, '')).join('\t')).join('\n');
 
@@ -258,6 +258,8 @@ export interface ImportedRow {
   fees?: number;
   currency: string;
   assetClass?: AssetClass;
+  /** Compte indiqué par le fichier (colonne account_type de Trade Republic). */
+  account?: string;
 }
 
 export interface ParsedImport {
@@ -315,6 +317,7 @@ function tradeRepublicRows(headers: string[], body: string[][]) {
     category: col('category'),
     type: col('type'),
     cls: col('asset_class'),
+    account: col('account_type'),
     name: col('name'),
     symbol: col('symbol'),
     shares: col('shares'),
@@ -359,6 +362,7 @@ function tradeRepublicRows(headers: string[], body: string[][]) {
       fees: fee ? Number(fee.toFixed(4)) : undefined,
       currency: (r[c.currency] || 'EUR').toUpperCase(),
       assetClass: guessAssetClass(name, r[c.cls]),
+      account: r[c.account] || undefined,
     });
   }
   return { rows, skipped };
@@ -544,4 +548,65 @@ export function previewPositions(rows: ImportedRow[]) {
   return [...map.values()]
     .map((p) => ({ ...p, quantity: Number(p.quantity.toFixed(8)), unitCost: p.costKnown && p.quantity > 0 ? p.cost / p.quantity : undefined }))
     .sort((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name));
+}
+
+// ---------------------------------------------------------------------------
+// Choix automatique de la plateforme
+// ---------------------------------------------------------------------------
+
+export type ImportTarget = { accountId: string } | { create: { name: string; institution: string; type: AccountType } };
+
+export interface ImportGroup {
+  /** Plateforme choisie automatiquement, ou absente si l'appli ne peut pas deviner. */
+  target?: ImportTarget;
+  rows: ImportedRow[];
+}
+
+const sameInstitution = (a: Account, institution: string) => {
+  const n = norm(institution).replace(/ /g, '');
+  return norm(a.institution).replace(/ /g, '').includes(n) || norm(a.name).replace(/ /g, '').includes(n);
+};
+
+/**
+ * Range les lignes importées dans la bonne plateforme sans rien demander :
+ * - export Trade Republic : la plateforme Trade Republic existante du bon type
+ *   (PEA ou compte-titres), sinon elle est créée ;
+ * - autre fichier : la plateforme qui détient déjà ces titres, ou la seule
+ *   plateforme existante ; sinon on laisse l'utilisateur choisir.
+ */
+export function autoTargets(data: PortfolioData, parsed: ParsedImport): ImportGroup[] {
+  const accounts = data.accounts;
+  if (parsed.format === 'traderepublic') {
+    const byAccount = new Map<string, ImportedRow[]>();
+    for (const r of parsed.rows) {
+      const k = r.account ?? 'DEFAULT';
+      byAccount.set(k, [...(byAccount.get(k) ?? []), r]);
+    }
+    return [...byAccount.entries()].map(([k, rows]) => {
+      const type: AccountType = /pea/i.test(k) ? 'PEA' : 'CTO';
+      const tr = accounts.filter((a) => sameInstitution(a, 'Trade Republic'));
+      const found = tr.find((a) => a.type === type) ?? (byAccount.size === 1 && tr.length === 1 ? tr[0] : undefined);
+      return {
+        rows,
+        target: found
+          ? { accountId: found.id }
+          : { create: { name: type === 'PEA' ? 'Trade Republic · PEA' : 'Trade Republic', institution: 'Trade Republic', type } },
+      };
+    });
+  }
+  return [{ rows: parsed.rows, target: guessExisting(data, parsed.rows) }];
+}
+
+/** Plateforme dont l'utilisateur détient déjà le plus de titres du fichier. */
+function guessExisting(data: PortfolioData, rows: ImportedRow[]): ImportTarget | undefined {
+  {
+    const keys = new Set(rows.flatMap((r) => [r.isin, norm(r.name)].filter(Boolean) as string[]));
+    const score = new Map<string, number>();
+    for (const h of data.holdings) {
+      if ((h.isin && keys.has(h.isin)) || keys.has(norm(h.name))) score.set(h.accountId, (score.get(h.accountId) ?? 0) + 1);
+    }
+    const best = [...score.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (best) return { accountId: best[0] };
+  }
+  return data.accounts.length === 1 ? { accountId: data.accounts[0].id } : undefined;
 }
