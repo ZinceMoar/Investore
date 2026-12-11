@@ -13,8 +13,8 @@ interface Props {
   marketTime?: string;
   onAddAccount: () => void;
   onImport: () => void;
+  onDeleteAccount: () => void;
   onEditAccount: (a: Account) => void;
-  onDeleteAccount: (a: Account) => void;
   onAddHolding: (accountId?: string) => void;
   onEditHolding: (h: Holding) => void;
   onDeleteHolding: (h: Holding) => void;
@@ -209,10 +209,12 @@ export function PortfolioView(p: Props) {
       <div className="section-head">
         <h2>Plateformes</h2>
         <div className="actions">
-          <button onClick={p.onImport}>Importer</button>
+          <button onClick={p.onImport}>Importer transactions</button>
           <button onClick={p.onAddAccount}>+ Plateforme</button>
-          <button className="primary" onClick={() => p.onAddHolding()}>
-            + Investissement
+          <button className="icon-btn trash-btn" onClick={p.onDeleteAccount} aria-label="Supprimer une plateforme" title="Supprimer une plateforme">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </button>
         </div>
       </div>
@@ -230,6 +232,7 @@ export function PortfolioView(p: Props) {
           .sort((x, y) => y.value - x.value);
         return (
           <section key={a.id} className={`platform ${isFolded ? 'folded' : ''}`}>
+            <div className="platform-bar">
             <button
               type="button"
               className="platform-head platform-toggle"
@@ -254,6 +257,12 @@ export function PortfolioView(p: Props) {
                 </div>
               </div>
             </button>
+            <button type="button" className="icon-btn platform-edit" onClick={() => p.onEditAccount(a)} aria-label={`Modifier ${a.name}`}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            </div>
             {!isFolded && (
             <>
             {rows.length === 0 && <p className="muted small pad">Aucun investissement sur cette plateforme.</p>}
@@ -291,12 +300,6 @@ export function PortfolioView(p: Props) {
             <footer className="platform-foot">
               <button className="link" onClick={() => p.onAddHolding(a.id)}>
                 + Investissement
-              </button>
-              <button className="link" onClick={() => p.onEditAccount(a)}>
-                Modifier
-              </button>
-              <button className="link danger" onClick={() => p.onDeleteAccount(a)}>
-                Supprimer
               </button>
             </footer>
             </>
