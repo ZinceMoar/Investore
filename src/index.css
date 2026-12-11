@@ -231,3 +231,13 @@ button.link.danger { color: var(--neg); }
 .fold-icon.open { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { .fold-icon { transition: none; } }
 .platform-toggle .grow { flex: 1; min-width: 0; }
+
+/* Second niveau : classes d'actif dans une plateforme */
+.group-toggle {
+  width: 100%; display: flex; align-items: center; gap: 0.6rem; border: 0; border-radius: 0;
+  background: color-mix(in srgb, var(--accent-soft) 55%, transparent); text-align: left; padding: 0.6rem 1rem; min-height: 52px;
+}
+@media (hover: hover) { .group-toggle:hover { background: var(--accent-soft); } }
+.group-toggle .num { display: flex; flex-direction: column; align-items: flex-end; }
+.fold-icon.small { width: 16px; height: 16px; }
+.sub-lines > li > .line { padding-left: 2.1rem; }
