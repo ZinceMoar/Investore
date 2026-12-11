@@ -10,7 +10,7 @@ Trois onglets, accessibles par la barre en bas de l'écran :
 - **Recommandations** : indices, actualité des marchés, titres en tendance favorable ou défavorable, puis des conseils ciblés sur votre portefeuille (concentration, prises de bénéfices, part de crypto…). Règles d'analyse technique simples et affichées (moyennes mobiles 50/200 jours, RSI, distance au plus haut) : ce ne sont pas des conseils en investissement.
 - **Historique** : tous les achats et ventes, du plus récent au plus ancien. Le PRU (moyenne pondérée, frais inclus), les quantités et la plus-value réalisée sont recalculés à partir de cet historique.
 
-Les cours et actualités viennent de `market.json`, généré par `scripts/fetch-market.mjs` dans GitHub Actions (toutes les 2 h en semaine) pour une liste fixe de titres : aucune donnée personnelle ne quitte le téléphone. Un titre dont le ticker est dans cette liste (ex. `CW8.PA`, `AAPL`, `BTC-EUR`) est valorisé au cours du marché ; sinon au dernier prix saisi.
+Les cours et actualités viennent de `market.json`, généré par `scripts/fetch-market.mjs` dans GitHub Actions (toutes les 15 min en semaine) pour une liste fixe de titres : aucune donnée personnelle ne quitte le téléphone. Un titre dont le ticker est dans cette liste (ex. `CW8.PA`, `AAPL`, `BTC-EUR`) est valorisé au cours du marché ; sinon au dernier prix saisi.
 
 ## Utiliser l'application (sans rien installer)
 

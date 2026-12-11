@@ -6,9 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    # Mise à jour des cours : toutes les 2 h en semaine (heures de Paris ~8h-22h), une fois le week-end.
-    - cron: '0 6-20/2 * * 1-5'
-    - cron: '0 11 * * 0,6'
+    # Mise à jour des cours : toutes les 15 min en semaine (8h-23h heure de Paris, Bourse de Paris et
+    # de New York), toutes les heures le week-end (crypto). Les cours gratuits ont déjà ~15 min de
+    # décalage : plus fréquent n'apporterait rien. GitHub peut retarder une exécution planifiée.
+    - cron: '*/15 7-21 * * 1-5'
+    - cron: '0 * * * 0,6'
 
 permissions:
   contents: read
