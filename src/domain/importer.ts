@@ -298,7 +298,7 @@ export function guessAssetClass(name: string, hint?: string): AssetClass {
     for (const [key, cls] of Object.entries(TR_CLASS)) if (k.includes(key)) return cls;
   }
   const n = norm(name);
-  if (/\b(etf|ucits|tracker|msci|s p 500|stoxx|index|indice|amundi|ishares|lyxor|vanguard|xtrackers|spdr|bnp paribas easy)\b/.test(n)) return 'ETF';
+  if (/\b(etf|ucits|tracker|msci|ishs|ish|lyx|xtr|amun|s p 500|stoxx|index|indice|amundi|ishares|lyxor|vanguard|xtrackers|spdr|bnp paribas easy)\b/.test(n)) return 'ETF';
   if (/\b(bitcoin|ethereum|solana|crypto|btc|eth)\b/.test(n)) return 'CRYPTO';
   return 'ACTION';
 }

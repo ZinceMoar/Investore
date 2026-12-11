@@ -74,6 +74,17 @@ export function parseAvisOpere(text: string): AvisResult {
       .replace(/^[\s\-–:/]+|[\s\-–:/]+$/g, '');
   let name = clean(lines[isinLine]);
   if (name.length < 2 || /^[\d\s.,]+$/.test(name)) name = clean(lines[isinLine - 1] ?? '');
+  // Boursorama : « 14/03/2026 20 ISHS ESTXX BNKS.30-15 AC. Référence : … » (date, quantité, valeur).
+  let tableQty: number | undefined;
+  for (const l of lines) {
+    const m = /^\d{1,2}\/\d{1,2}\/\d{4}\s+(\d[\d\s.,]*?)\s+(\S.*?)(?:\s+R[ée]f[ée]rence\b.*)?$/i.exec(l);
+    if (m && /[A-Za-z]/.test(m[2]) && !/[:]/.test(m[2])) {
+      tableQty = parseNumber(m[1]);
+      name = m[2].trim();
+      break;
+    }
+  }
+  if (/:/.test(name)) name = isin;
   // Retire les mots d'opération éventuellement sur la même ligne.
   name = name.replace(/\b(ACHAT|VENTE|COMPTANT|AU MARCHE|A CRS LIMITE|SRD)\b/gi, '').replace(/\s{2,}/g, ' ').trim() || isin;
 
@@ -88,14 +99,22 @@ export function parseAvisOpere(text: string): AvisResult {
   date ??= parseDate(lines.join(' ').match(/\d{1,2}\/\d{1,2}\/\d{4}/)?.[0]);
   if (!date) return { broker, accountType, reason: "date introuvable" };
 
-  let quantity = afterLabel(lines, /QUANTITE|QTE|NOMBRE DE (TITRES|PARTS)/);
+  let quantity = tableQty ?? afterLabel(lines, /QUANTITE|QTE|NOMBRE DE (TITRES|PARTS)/, /INFORMATIONS/);
   let price = afterLabel(lines, /COURS( D.EXECUTION| EXECUTE| NET)?|PRIX( UNITAIRE)?/, /CHANGE/);
-  const gross = afterLabel(lines, /MONTANT BRUT|BRUT/);
-  const net = afterLabel(lines, /MONTANT NET|NET A (DEBITER|CREDITER|VOTRE)|NET/);
-  // Frais : une fois par ligne (« Frais de courtage » ne compte pas deux fois).
-  let fees = 0;
+  let gross: number | undefined;
+  let net: number | undefined;
+  // Tableau : une ligne d'en-têtes « Montant brut … Montant net », les montants sur la ligne suivante.
+  const head = lines.findIndex((l) => /MONTANT BRUT/.test(fold(l)) && /MONTANT NET/.test(fold(l)));
+  if (head >= 0) {
+    const vals = numbers(lines[head + 1] ?? '').map(Math.abs);
+    if (vals.length >= 2) [gross, net] = [vals[0], vals[vals.length - 1]];
+  }
+  gross ??= afterLabel(lines, /MONTANT BRUT|BRUT/);
+  net ??= afterLabel(lines, /MONTANT NET|NET A (DEBITER|CREDITER|VOTRE)|NET/);
+  // Frais : différence entre net et brut quand les deux sont connus, sinon une fois par ligne.
+  let fees = gross !== undefined && net !== undefined ? Math.abs(net - gross) : 0;
   const FEE_RE = /COURTAGE|COMMISSION|FRAIS|TAXE SUR LES TRANSACTIONS|\bTTF\b|\bTFF\b/;
-  for (let i = 0; i < lines.length; i++) {
+  for (let i = 0; i < lines.length && !(gross !== undefined && net !== undefined); i++) {
     const f = fold(lines[i]);
     const m = FEE_RE.exec(f);
     if (!m || /TOTAL|DONT|TVA/.test(f)) continue;
@@ -114,7 +133,6 @@ export function parseAvisOpere(text: string): AvisResult {
     if (best) [quantity, price] = best[0] <= best[1] || Number.isInteger(best[0]) ? best : [best[1], best[0]];
   }
   if (!quantity || price === undefined) return { broker, accountType, reason: 'quantité ou cours introuvable' };
-  if (!fees && gross !== undefined && net !== undefined) fees = Math.abs(net - gross);
 
   const currency = /\bUSD\b/.test(all) && !/\bEUR\b/.test(all) ? 'USD' : 'EUR';
   return {
