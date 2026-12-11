@@ -223,3 +223,11 @@ button.link.danger { color: var(--neg); }
 .suggestions button:hover, .suggestions button:focus-visible { background: var(--accent-soft); }
 .actions.center { justify-content: center; }
 .modal details summary { cursor: pointer; margin-bottom: 0.5rem; }
+
+/* Plateforme repliable */
+.platform-toggle { width: 100%; border: 0; border-radius: 0; background: none; text-align: left; color: inherit; font: inherit; cursor: pointer; align-items: center; }
+@media (hover: hover) { .platform-toggle:hover { background: var(--accent-soft); } }
+.fold-icon { width: 20px; height: 20px; flex: none; color: var(--muted); transition: transform 0.15s; }
+.fold-icon.open { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .fold-icon { transition: none; } }
+.platform-toggle .grow { flex: 1; min-width: 0; }
