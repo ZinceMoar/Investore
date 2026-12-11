@@ -21,7 +21,7 @@ export const UNIVERSE = [
   { symbol: '^IXIC', name: 'Nasdaq Composite', kind: 'Indice' },
   { symbol: 'GC=F', name: 'Or (once, USD)', kind: 'Change' },
   { symbol: 'EURUSD=X', name: 'Euro / Dollar', kind: 'Change' },
-  ...CATALOG.map((c) => ({ symbol: c.symbol, name: c.name, kind: KIND[c.assetClass] ?? 'Autre' })),
+  ...CATALOG.map((c) => ({ symbol: c.symbol, name: c.name, kind: KIND[c.assetClass] ?? 'Autre', isin: c.isin })),
 ];
 
 const UA = 'Mozilla/5.0 (compatible; investor-app/1.0)';
@@ -94,8 +94,33 @@ export function indicators(closes, timestamps, price, marketTime) {
   };
 }
 
+/** Places européennes en euros, par ordre de préférence, pour retrouver un titre par son ISIN. */
+const EUR_EXCHANGES = ['PAR', 'AMS', 'GER', 'FRA', 'MIL', 'BRU'];
+
+/** Ticker Yahoo d'un ISIN public du catalogue, si le ticker prévu ne répond pas. */
+async function symbolForIsin(isin) {
+  const json = await get(`https://query2.finance.yahoo.com/v1/finance/search?q=${isin}&quotesCount=10&newsCount=0`);
+  const found = (json?.quotes ?? []).filter((q) => EUR_EXCHANGES.includes(q.exchange));
+  found.sort((a, b) => EUR_EXCHANGES.indexOf(a.exchange) - EUR_EXCHANGES.indexOf(b.exchange));
+  return found[0]?.symbol;
+}
+
 async function quote(item) {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(item.symbol)}?range=1y&interval=1d`;
+  try {
+    const q = await quoteOf(item, item.symbol);
+    if (!item.isin || q.currency === 'EUR') return q;
+  } catch (e) {
+    if (!item.isin) throw e;
+  }
+  // Ticker absent ou pas en euros : on cherche la cotation en euros par l'ISIN.
+  const alt = await symbolForIsin(item.isin);
+  if (!alt || alt === item.symbol) throw new Error(`aucune cotation en euros trouvée pour ${item.isin}`);
+  console.log(`${item.symbol} → ${alt} (par ISIN)`);
+  return { ...(await quoteOf(item, alt)), symbol: item.symbol };
+}
+
+async function quoteOf(item, symbol) {
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1y&interval=1d`;
   const json = await get(url);
   const r = json?.chart?.result?.[0];
   if (!r) throw new Error('réponse vide');
@@ -164,7 +189,68 @@ async function pool(items, size, fn) {
   return out;
 }
 
-async function main(outFile) {
+/** Lignes « ; » d'un export CSV Euronext (guillemets gérés). */
+export function parseEuronextCsv(text) {
+  const rows = [];
+  for (const line of text.split(/\r?\n/)) {
+    const cells = [];
+    let cell = '';
+    let q = false;
+    for (const c of line) {
+      if (c === '"') q = !q;
+      else if (c === ';' && !q) {
+        cells.push(cell.trim());
+        cell = '';
+      } else cell += c;
+    }
+    cells.push(cell.trim());
+    rows.push(cells);
+  }
+  return rows;
+}
+
+/** Ordre de préférence des places quand un titre est coté plusieurs fois. */
+const MARKET_RANK = ['Euronext Paris', 'Euronext Growth Paris', 'Euronext Amsterdam', 'Euronext Brussels', 'Euronext Milan', 'Euronext Global Equity Market', 'EuroTLX'];
+const rank = (m) => (MARKET_RANK.indexOf(m) + 1 || MARKET_RANK.length + 1);
+
+/**
+ * Annuaire public ISIN → dernier cours en euros de tous les titres cotés sur Euronext
+ * (actions européennes, et actions américaines cotées en euros). Le téléphone y cherche
+ * lui-même ses titres : la liste de ce que l'utilisateur détient ne sort jamais de l'appareil.
+ */
+export function buildDirectory(rows) {
+  const out = {};
+  for (const r of rows) {
+    const [name, isin, symbol, market, currency, , , , last, , , , , close, closeDate] = r;
+    if (!/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(isin ?? '') || currency !== 'EUR') continue;
+    const price = Number(last) || Number(close);
+    if (!Number.isFinite(price) || price <= 0) continue;
+    const prev = out[isin];
+    if (prev && rank(prev[2]) <= rank(market)) continue;
+    out[isin] = [name, symbol, market, price, closeDate || null];
+  }
+  return out;
+}
+
+const DIRECTORY_SOURCES = [
+  'https://live.euronext.com/en/pd_es/data/stocks/download?mics=dm_all_stock',
+  // ETF de toutes les places Euronext (Paris, Amsterdam, Bruxelles, Milan, Lisbonne, Dublin, Oslo, EuroTLX).
+  'https://live.euronext.com/pd_es/data/track/download?mics=XPAR,XAMS,XBRU,XMIL,XLIS,XDUB,XOSL,ETLX',
+];
+
+async function directory() {
+  const all = {};
+  for (const url of DIRECTORY_SOURCES) {
+    try {
+      Object.assign(all, buildDirectory(parseEuronextCsv(await get(url, 'text', 2))));
+    } catch (e) {
+      console.log(`Annuaire indisponible (${url}) : ${e.message}`);
+    }
+  }
+  return all;
+}
+
+async function main(outFile, directoryFile) {
   const errors = [];
   const quotes = {};
   await pool(UNIVERSE, 4, async (item) => {
@@ -205,9 +291,14 @@ async function main(outFile) {
   await writeFile(outFile, JSON.stringify(data));
   console.log(`${Object.keys(quotes).length}/${UNIVERSE.length} cours, ${news.length} actualités.`);
   if (errors.length) console.log('Erreurs :\n' + errors.join('\n'));
+  if (directoryFile) {
+    const items = await directory();
+    await writeFile(directoryFile, JSON.stringify({ generatedAt: new Date().toISOString(), items }));
+    console.log(`Annuaire : ${Object.keys(items).length} titres cotés en euros (actions et ETF).`);
+  }
   if (Object.keys(quotes).length === 0) process.exitCode = 1;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  main(process.argv[2] ?? 'market.json');
+  main(process.argv[2] ?? 'market.json', process.argv[3]);
 }

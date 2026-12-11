@@ -8,7 +8,8 @@
 "MSCI World",
 "Monde",
 "CW8"
-]
+],
+"isin": "LU1681043599"
 },
 {
 "symbol": "EWLD.PA",
@@ -28,7 +29,8 @@
 "aliases": [
 "MSCI World",
 "Monde"
-]
+],
+"isin": "IE0002XZSHO1"
 },
 {
 "symbol": "DCAM.PA",
@@ -183,7 +185,8 @@
 "aliases": [
 "All-World",
 "Monde"
-]
+],
+"isin": "IE00BK5BQT80"
 },
 {
 "symbol": "SXR8.DE",
@@ -195,7 +198,8 @@
 "SP500",
 "CSPX",
 "USA"
-]
+],
+"isin": "IE00B5BMR087"
 },
 {
 "symbol": "VUSA.AS",
@@ -228,6 +232,51 @@
 "émergents",
 "emerging",
 "EIMI"
+]
+},
+{
+"symbol": "CSX5.AS",
+"name": "iShares Core Euro Stoxx 50 (capitalisant)",
+"assetClass": "ETF",
+"currency": "EUR",
+"isin": "IE00B53L3W79",
+"aliases": [
+"Euro Stoxx 50",
+"CSX5"
+]
+},
+{
+"symbol": "CEMU.AS",
+"name": "iShares Core MSCI EMU",
+"assetClass": "ETF",
+"currency": "EUR",
+"isin": "IE00B53QG562",
+"aliases": [
+"MSCI EMU",
+"Zone euro"
+]
+},
+{
+"symbol": "EXA1.AS",
+"name": "iShares Euro Stoxx Banks 30-15 (DE, capitalisant)",
+"assetClass": "ETF",
+"currency": "EUR",
+"isin": "DE000A2QP372",
+"aliases": [
+"Banques",
+"Banks",
+"Euro Stoxx Banks"
+]
+},
+{
+"symbol": "PSPH.PA",
+"name": "Amundi PEA S&P 500 couvert en euro",
+"assetClass": "ETF",
+"currency": "EUR",
+"isin": "FR0011871136",
+"aliases": [
+"S&P 500 Hedged",
+"PSPH"
 ]
 },
 {

@@ -3,7 +3,7 @@
  * (Trade Republic, Boursorama…) ou un tableau copié-collé.
  * Tout est analysé ici, dans le navigateur : rien n'est envoyé ailleurs.
  */
-import { searchCatalog } from './catalog';
+import { findByIsin, searchCatalog } from './catalog';
 import type { Account, AccountType, AssetClass, PortfolioData, StoredHolding, Transaction, TransactionType } from './types';
 import { today } from './types';
 
@@ -483,7 +483,7 @@ export function applyImport(
         accountId,
         name: r.name,
         isin: r.isin,
-        symbol: catalogSymbol(r.name),
+        symbol: findByIsin(r.isin)?.symbol ?? catalogSymbol(r.name),
         assetClass: r.assetClass ?? guessAssetClass(r.name),
         currentPrice: r.price ?? 0,
         currency: r.currency,

@@ -5,7 +5,7 @@ import { valueHolding, findQuote, type MarketData, type Quote } from './market';
 import type { StoredHolding, Transaction } from './types';
 import { parsePortfolio } from '../storage/repository';
 // @ts-expect-error script Node sans types
-import { indicators, rsi, sma, parseRss } from '../../scripts/fetch-market.mjs';
+import { buildDirectory, indicators, parseEuronextCsv, rsi, sma, parseRss } from '../../scripts/fetch-market.mjs';
 
 const h: StoredHolding = {
   id: 'h',
@@ -151,5 +151,22 @@ describe('catalogue', () => {
   });
   it('tickers uniques', () => {
     expect(new Set(CATALOG.map((e) => e.symbol)).size).toBe(CATALOG.length);
+  });
+});
+
+describe('annuaire Euronext (script de marché)', () => {
+  it('garde les cotations en euros, la place préférée et le dernier cours', () => {
+    const csv = `Name;ISIN;Symbol;Market;Currency;"Open Price";"High Price";"low Price";"last Price";"last Trade MIC Time";"Time Zone";Volume;Turnover;"Closing Price";"Closing Price DateTime"
+"European Equities"
+"11 Dec 2026"
+2CRSI;FR0013341781;AL2SI;"Euronext Growth Paris";EUR;19.31;19.43;18.92;19.12;" 17:35";CET;94019;1802879.15;19.12;
+"3030 DVD";NO0010955917;DVD;"Euronext Growth Oslo";NOK;2.53;2.575;2.425;2.43;" 16:25";CET;2757597;6897585.35;2.43;
+"3D SYSTEMS CORP";US88554D2053;4DDD;EuroTLX;EUR;1.337;1.337;1.337;1.337;" 12:31";CET;300;401.10;1.119;
+"3D SYSTEMS CORP";US88554D2053;1DDD;"Euronext Global Equity Market";EUR;1.202;1.321;1.139;1.139;" 17:30";CET;1;1;1.139;
+"AB SCIENCE BSA";FR001400ZRT0;ABBS;"Euronext Paris";EUR;-;-;-;-;-;CET;-;-;-;-`;
+    const d = buildDirectory(parseEuronextCsv(csv));
+    expect(Object.keys(d).sort()).toEqual(['FR0013341781', 'US88554D2053']);
+    expect(d.FR0013341781).toEqual(['2CRSI', 'AL2SI', 'Euronext Growth Paris', 19.12, null]);
+    expect(d.US88554D2053[1]).toBe('1DDD');
   });
 });
