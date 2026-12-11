@@ -12,10 +12,9 @@ on:
     - cron: '*/15 7-21 * * 1-5'
     - cron: '0 * * * 0,6'
 
+# Par défaut, les tâches ne peuvent que lire le code. Seule la mise en ligne reçoit le droit de publier.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages-${{ github.ref }}
@@ -27,6 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
           # Les exécutions planifiées partent de la branche par défaut : on publie toujours main.
           ref: ${{ github.event_name == 'schedule' && 'main' || '' }}
       - uses: actions/setup-node@v4
@@ -46,6 +46,9 @@ jobs:
     if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
