@@ -221,3 +221,5 @@ button.link.danger { color: var(--neg); }
   background: var(--surface); text-align: left; padding: 0.6rem 0.75rem; min-height: 52px;
 }
 .suggestions button:hover, .suggestions button:focus-visible { background: var(--accent-soft); }
+.actions.center { justify-content: center; }
+.modal details summary { cursor: pointer; margin-bottom: 0.5rem; }

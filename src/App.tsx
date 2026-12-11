@@ -4,11 +4,13 @@ import { BottomNav, type Tab } from './components/BottomNav';
 import { ConfirmDialog, type ConfirmRequest } from './components/ConfirmDialog';
 import { HistoryView } from './components/HistoryView';
 import { HoldingForm } from './components/HoldingForm';
+import { ImportDialog, type ImportTarget } from './components/ImportDialog';
 import { PortfolioView } from './components/PortfolioView';
 import { RecommendationsView } from './components/RecommendationsView';
 import { TransactionForm } from './components/TransactionForm';
 import { backupDue, lastBackupAt, markBackupDone } from './backupReminder';
 import { formatDate } from './domain/format';
+import { applyImport, type ParsedImport } from './domain/importer';
 import { valueHolding } from './domain/market';
 import type { Account, Holding, Transaction, TransactionType } from './domain/types';
 import { parsePortfolio } from './storage/repository';
@@ -19,6 +21,7 @@ type Dialog =
   | { kind: 'account'; account?: Account }
   | { kind: 'holding'; holding?: Holding; accountId?: string }
   | { kind: 'tx'; transaction?: Transaction; holdingId?: string; type?: TransactionType }
+  | { kind: 'import' }
   | null;
 
 const TABS: Tab[] = ['portefeuille', 'recommandations', 'historique'];
@@ -96,6 +99,28 @@ export default function App() {
     }
   };
 
+  const importFrom = (target: ImportTarget, parsed: ParsedImport) => {
+    let base = data;
+    let accountId: string;
+    if ('create' in target) {
+      accountId = crypto.randomUUID();
+      base = { ...data, accounts: [...data.accounts, { ...target.create, id: accountId, createdAt: new Date().toISOString() }] };
+    } else accountId = target.accountId;
+    const { data: next, summary } = applyImport(base, accountId, parsed.rows);
+    p.replaceAll(next);
+    setDialog(null);
+    go('portefeuille');
+    const parts = [
+      `${summary.newTransactions} opération(s) ajoutée(s)`,
+      summary.newHoldings ? `${summary.newHoldings} nouveau(x) titre(s)` : '',
+      summary.duplicates ? `${summary.duplicates} déjà présente(s), ignorée(s)` : '',
+    ].filter(Boolean);
+    setAsk({
+      title: 'Import terminé',
+      message: `${parts.join(', ')}. Les titres reconnus suivent le cours du marché ; pour les autres, ajoutez le ticker en modifiant la ligne.`,
+    });
+  };
+
   const confirmDelete = (title: string, message: string, onConfirm: () => void) =>
     setAsk({ title, message, confirmLabel: 'Supprimer', danger: true, onConfirm });
 
@@ -105,7 +130,9 @@ export default function App() {
         <h1>Investor</h1>
         <div className="actions" hidden={status === 'loading'}>
           <button onClick={exportJson}>Exporter</button>
-          <button onClick={() => fileInput.current?.click()}>Importer</button>
+          <button onClick={() => fileInput.current?.click()} title="Recharger une sauvegarde de l'application">
+            Restaurer
+          </button>
           <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={importJson} />
         </div>
       </header>
@@ -116,7 +143,7 @@ export default function App() {
             <strong>Sauvegarde du jour</strong>
             <p className="muted small">
               {lastBackupAt() ? `Dernière sauvegarde le ${formatDate(lastBackupAt()!.toISOString())}.` : "Vous n'avez encore jamais sauvegardé."}{' '}
-              Enregistrez une copie sur votre appareil : vous pourrez la réimporter avec « Importer ».
+              Enregistrez une copie sur votre appareil : vous pourrez la recharger avec « Restaurer ».
             </p>
           </div>
           <div className="actions">
@@ -138,6 +165,7 @@ export default function App() {
             currency={currency}
             marketTime={market?.generatedAt}
             onAddAccount={() => setDialog({ kind: 'account' })}
+            onImport={() => setDialog({ kind: 'import' })}
             onEditAccount={(account) => setDialog({ kind: 'account', account })}
             onDeleteAccount={(a) => {
               const n = holdings.filter((h) => h.accountId === a.id).length;
@@ -208,6 +236,9 @@ export default function App() {
           }
           onClose={() => setDialog(null)}
         />
+      )}
+      {dialog?.kind === 'import' && (
+        <ImportDialog accounts={data.accounts} onImport={importFrom} onClose={() => setDialog(null)} />
       )}
       {ask && <ConfirmDialog request={ask} onClose={() => setAsk(null)} />}
     </div>
