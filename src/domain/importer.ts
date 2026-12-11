@@ -202,6 +202,46 @@ export function findHeaderRow(table: string[][]): number {
 }
 
 // ---------------------------------------------------------------------------
+// Informations bancaires : jamais conservées
+// ---------------------------------------------------------------------------
+
+/** En-têtes de colonnes qui contiennent des informations bancaires ou personnelles. */
+const SENSITIVE_RE =
+  /\b(iban|bic|swift|rib|counterparty\w*|beneficiaire|benef\w*|emetteur|donneur|payment reference|reference virement|ref virement|mcc\w*|card\w*|carte|transaction id|id transaction|account number|numero de compte|n de compte|titulaire)\b/;
+
+/** Colonnes de l'export Trade Republic utiles à l'import ; toutes les autres sont écartées. */
+const TR_KEEP = new Set(['datetime', 'date', 'category', 'type', 'asset_class', 'name', 'symbol', 'shares', 'price', 'amount', 'fee', 'tax', 'currency']);
+
+const toTsv = (table: string[][]) => table.map((r) => r.map((c) => c.replace(/[\t\n]/g, ' ').replace(/"/g, '')).join('\t')).join('\n');
+
+/**
+ * Retire d'un fichier les informations bancaires (IBAN, nom et IBAN des
+ * contreparties, références de virement, cartes…) avant toute analyse.
+ * Le texte rendu est le seul conservé par l'application, et seulement le temps
+ * de l'import.
+ */
+export function sanitize(text: string): { text: string; removed: string[] } {
+  const table = parseTable(text);
+  if (table.length === 0) return { text: '', removed: [] };
+  const hi = findHeaderRow(table);
+  const headers = table[hi];
+  const tr = isTradeRepublic(headers);
+  const keep = headers.map((h) => (tr ? TR_KEEP.has(h.trim().toLowerCase()) : !SENSITIVE_RE.test(norm(h.replace(/_/g, ' ')))));
+  const removed = headers.filter((h, i) => !keep[i] && h.trim() !== '');
+  const kept = headers.filter((_, i) => keep[i]).map((h) => h.trim().toLowerCase());
+  const symIdx = kept.indexOf('symbol');
+  const nameIdx = kept.indexOf('name');
+  const out = table.slice(hi).map((r, ri) => {
+    // Colonnes en trop sans en-tête : rien d'utile, on les retire aussi.
+    const cells = r.slice(0, headers.length).filter((_, i) => keep[i]);
+    // Sur un virement, Trade Republic met le nom de l'émetteur dans « name » : sans titre, on l'efface.
+    if (tr && ri > 0 && symIdx >= 0 && nameIdx >= 0 && !cells[symIdx]) cells[nameIdx] = '';
+    return cells;
+  });
+  return { text: toTsv(out), removed };
+}
+
+// ---------------------------------------------------------------------------
 // Conversion en opérations
 // ---------------------------------------------------------------------------
 
@@ -280,7 +320,7 @@ function tradeRepublicRows(headers: string[], body: string[][]) {
     amount: col('amount'),
     fee: col('fee'),
     currency: col('currency'),
-    description: col('description'),
+    tax: col('tax'),
   };
   const rows: ImportedRow[] = [];
   const skipped: Record<string, number> = {};
@@ -289,7 +329,7 @@ function tradeRepublicRows(headers: string[], body: string[][]) {
     const t = norm(type.replace(/_/g, ' '));
     const shares = parseNumber(r[c.shares]);
     const amount = parseNumber(r[c.amount]);
-    const name = r[c.name] || r[c.description] || '';
+    const name = r[c.name] ?? '';
     let dir: TransactionType | undefined;
     if (SELL_RE.test(t)) dir = 'SELL';
     else if (BUY_RE.test(t)) dir = 'BUY';
@@ -302,7 +342,8 @@ function tradeRepublicRows(headers: string[], body: string[][]) {
       continue;
     }
     const qty = Math.abs(shares);
-    const fee = parseNumber(r[c.fee]);
+    // Frais de courtage + taxe sur les transactions financières (achats d'actions françaises).
+    const fee = Math.abs(parseNumber(r[c.fee]) ?? 0) + Math.abs(parseNumber(r[c.tax]) ?? 0);
     let price = parseNumber(r[c.price]);
     if ((price === undefined || price === 0) && amount !== undefined) price = Math.abs(amount) / qty;
     const symbol = r[c.symbol] ?? '';
@@ -313,7 +354,7 @@ function tradeRepublicRows(headers: string[], body: string[][]) {
       isin: ISIN_RE.exec(symbol)?.[1],
       quantity: qty,
       price: price === undefined ? undefined : Math.abs(price),
-      fees: fee ? Math.abs(fee) : undefined,
+      fees: fee ? Number(fee.toFixed(4)) : undefined,
       currency: (r[c.currency] || 'EUR').toUpperCase(),
       assetClass: guessAssetClass(name, r[c.cls]),
     });
@@ -369,7 +410,7 @@ export function mapRows(body: string[][], cols: ColumnMap): { rows: ImportedRow[
 
 /** Analyse un fichier ou un tableau collé. */
 export function parseImport(text: string, columns?: ColumnMap): ParsedImport {
-  const table = parseTable(text);
+  const table = parseTable(sanitize(text).text);
   if (table.length < 2) throw new Error('Aucun tableau trouvé : vérifiez le fichier ou le texte collé.');
   const hi = findHeaderRow(table);
   const headers = table[hi];

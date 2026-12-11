@@ -1,6 +1,6 @@
 import { useMemo, useState, type ChangeEvent } from 'react';
 import { formatMoney, formatNumber } from '../domain/format';
-import { FIELDS, parseImport, previewPositions, type ColumnMap, type Field, type ParsedImport } from '../domain/importer';
+import { FIELDS, parseImport, sanitize, previewPositions, type ColumnMap, type Field, type ParsedImport } from '../domain/importer';
 import { ACCOUNT_TYPES, type Account, type AccountType } from '../domain/types';
 import type { AccountInput } from '../usePortfolio';
 import { Modal } from './Modal';
@@ -63,13 +63,19 @@ export function ImportDialog({ accounts, onImport, onClose }: Props) {
   const [parsed, setParsed] = useState<ParsedImport | null>(null);
   const [cols, setCols] = useState<ColumnMap | null>(null);
   const [error, setError] = useState('');
+  const [removed, setRemoved] = useState<string[]>([]);
 
   const preset = PRESETS.find((p) => p.key === target);
   const account = accounts.find((a) => a.id === target);
   const institution = preset?.institution ?? account?.institution ?? account?.name ?? '';
 
-  const analyse = (raw: string) => {
+  const analyse = (input: string) => {
     setError('');
+    // Les colonnes bancaires (IBAN, contreparties, références…) sont retirées avant tout : seul ce texte nettoyé est gardé.
+    const clean = sanitize(input);
+    const raw = clean.text;
+    setText(raw);
+    setRemoved(clean.removed);
     try {
       const p = parseImport(raw);
       setParsed(p);
@@ -95,7 +101,6 @@ export function ImportDialog({ accounts, onImport, onClose }: Props) {
     // Fichiers Windows (Excel, banques françaises) : réessayer en Latin-1 si les accents sont illisibles.
     if (raw.includes('�')) raw = new TextDecoder('windows-1252').decode(await f.arrayBuffer());
     setFileName(f.name);
-    setText(raw);
     analyse(raw);
   };
 
@@ -195,6 +200,12 @@ export function ImportDialog({ accounts, onImport, onClose }: Props) {
                 </span>
               )}
             </p>
+
+            {removed.length > 0 && (
+              <p className="muted small">
+                Informations bancaires écartées sans être enregistrées : {removed.join(', ')}.
+              </p>
+            )}
 
             {result.format === 'generic' && cols && (
               <details open={result.rows.length === 0}>

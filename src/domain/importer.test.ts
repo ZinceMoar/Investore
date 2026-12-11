@@ -96,3 +96,49 @@ describe('tableau générique (Boursorama, copier-coller…)', () => {
     expect(derivePositions(data).map((h) => h.quantity)).toEqual([12, 30]);
   });
 });
+
+describe('vrai export Trade Republic (format 2026)', () => {
+  const H = 'datetime,date,account_type,category,type,asset_class,name,symbol,shares,price,amount,fee,tax,currency,original_amount,original_currency,fx_rate,description,transaction_id,counterparty_name,counterparty_iban,payment_reference,mcc_code';
+  const rows = [
+    '2025-10-29T13:28:37Z,2025-10-29,DEFAULT,CASH,TRANSFER_INBOUND,,JEAN DUPONT,,,,1000.000000,,,EUR,,,,Virement,tx1,JEAN DUPONT,FR7630001007941234567890185,Loyer,',
+    '2025-10-30T07:22:35Z,2025-10-30,DEFAULT,TRADING,BUY,STOCK,NVIDIA,US67066G1040,1.3994620000,178.6000000000,-249.94,-1.00,,EUR,,,,,tx2,,,,',
+    '2025-11-03T07:45:10Z,2025-11-03,DEFAULT,TRADING,BUY,CRYPTO,Bitcoin,BTC,0.0010390000,96184.1100000000,-99.94,,,EUR,,,,,tx3,,,,',
+    '2026-07-02T09:08:44Z,2026-07-02,DEFAULT,TRADING,BUY,STOCK,Safran,FR0000073272,0.2844950000,351.5000000000,-100.00,,-0.40,EUR,,,,,tx4,,,,',
+    '2026-11-17T07:06:30Z,2026-11-17,DEFAULT,CASH,IPO_SUBSCRIPTION,STOCK,Anthropic,US03703U1079,,,-400.000000,-1.00,,EUR,,,,,tx5,,,,',
+    '2026-11-19T10:53:46Z,2026-11-19,DEFAULT,TRADING,BUY,STOCK,Anthropic,US03703U1079,2.0000000000,75.6595140000,,,,EUR,,,,,tx6,,,,',
+    '2026-11-19T17:39:59Z,2026-11-19,DEFAULT,TRADING,SELL,STOCK,Anthropic,US03703U1079,-2.0000000000,89.9600000000,179.92,-1.00,,EUR,,,,,tx7,,,,',
+    '2025-12-11T11:27:44Z,2025-12-11,DEFAULT,CASH,DIVIDEND,STOCK,Microsoft,US5949181045,0.4434580000,,0.340000,,-0.15,EUR,0.40,USD,0.859550,,tx8,,,,',
+    '2026-01-01T14:56:02Z,2026-01-01,DEFAULT,CASH,INTEREST_PAYMENT,,,,,,0.140000,,-0.04,EUR,,,,,tx9,,,,',
+  ];
+  const csv = [H, ...rows].join('\n');
+
+  it('écarte IBAN, contreparties et noms des virements avant analyse', async () => {
+    const { sanitize } = await import('./importer');
+    const clean = sanitize(csv);
+    expect(clean.text).not.toMatch(/FR76|DUPONT|Loyer|tx1/);
+    expect(clean.removed).toEqual(expect.arrayContaining(['counterparty_iban', 'counterparty_name', 'payment_reference', 'transaction_id', 'description']));
+    // Le fichier déjà retraité (17 colonnes) donne le même résultat.
+    const trimmed = csv.split('\n').map((l) => l.split(',').slice(0, 17).join(',')).join('\n');
+    expect(parseImport(trimmed).rows).toEqual(parseImport(csv).rows);
+  });
+
+  it('reprend achats, ventes, crypto et taxe sur les transactions', () => {
+    const p = parseImport(csv);
+    expect(p.format).toBe('traderepublic');
+    expect(p.rows).toHaveLength(5);
+    expect(p.skipped).toEqual({ TRANSFER_INBOUND: 1, IPO_SUBSCRIPTION: 1, DIVIDEND: 1, INTEREST_PAYMENT: 1 });
+    expect(p.rows.find((r) => r.name === 'Safran')).toMatchObject({ fees: 0.4, isin: 'FR0000073272' });
+    expect(p.rows.find((r) => r.name === 'Bitcoin')).toMatchObject({ assetClass: 'CRYPTO', quantity: 0.001039 });
+    const prev = previewPositions(p.rows);
+    expect(prev.find((x) => x.name === 'Anthropic')!.quantity).toBe(0);
+    expect(prev.find((x) => x.name === 'NVIDIA')!.unitCost).toBeCloseTo(249.94 / 1.399462 + 1 / 1.399462, 2);
+  });
+
+  it('accepte le fichier repassé par Google Sheets en français (virgules décimales, dates JJ/MM/AAAA)', () => {
+    const sheet = [
+      'datetime,date,account_type,category,type,asset_class,name,symbol,shares,price,amount,fee,tax,currency',
+      '2025-10-30T07:22:35.309Z,30/10/2025,DEFAULT,TRADING,BUY,STOCK,NVIDIA,US67066G1040,"1,399462","178,6","-249,94","-1",,EUR',
+    ].join('\n');
+    expect(parseImport(sheet).rows[0]).toMatchObject({ date: '2025-10-30', quantity: 1.399462, price: 178.6, fees: 1 });
+  });
+});
