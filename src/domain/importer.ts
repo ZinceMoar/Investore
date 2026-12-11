@@ -258,13 +258,15 @@ export interface ImportedRow {
   fees?: number;
   currency: string;
   assetClass?: AssetClass;
-  /** Compte indiqué par le fichier (colonne account_type de Trade Republic). */
+  /** Compte indiqué par le fichier (colonne account_type de Trade Republic, ou PEA/CTO lu dans un PDF). */
   account?: string;
+  /** Courtier reconnu dans le document (avis d'opéré PDF). */
+  broker?: string;
 }
 
 export interface ParsedImport {
   /** Format reconnu automatiquement, ou « generic » (colonnes devinées). */
-  format: 'traderepublic' | 'generic';
+  format: 'traderepublic' | 'generic' | 'pdf';
   /** Historique d'opérations, ou simple liste de positions actuelles. */
   kind: 'operations' | 'positions';
   headers: string[];
@@ -576,22 +578,24 @@ const sameInstitution = (a: Account, institution: string) => {
  */
 export function autoTargets(data: PortfolioData, parsed: ParsedImport): ImportGroup[] {
   const accounts = data.accounts;
-  if (parsed.format === 'traderepublic') {
-    const byAccount = new Map<string, ImportedRow[]>();
+  if (parsed.format === 'traderepublic' || parsed.format === 'pdf') {
+    const groups = new Map<string, ImportedRow[]>();
     for (const r of parsed.rows) {
-      const k = r.account ?? 'DEFAULT';
-      byAccount.set(k, [...(byAccount.get(k) ?? []), r]);
+      const broker = parsed.format === 'traderepublic' ? 'Trade Republic' : (r.broker ?? '');
+      const k = `${broker}|${r.account ?? ''}`;
+      groups.set(k, [...(groups.get(k) ?? []), r]);
     }
-    return [...byAccount.entries()].map(([k, rows]) => {
-      const type: AccountType = /pea/i.test(k) ? 'PEA' : 'CTO';
-      const tr = accounts.filter((a) => sameInstitution(a, 'Trade Republic'));
-      const found = tr.find((a) => a.type === type) ?? (byAccount.size === 1 && tr.length === 1 ? tr[0] : undefined);
-      return {
-        rows,
-        target: found
-          ? { accountId: found.id }
-          : { create: { name: type === 'PEA' ? 'Trade Republic · PEA' : 'Trade Republic', institution: 'Trade Republic', type } },
-      };
+    return [...groups.entries()].map(([k, rows]) => {
+      const [broker, acct] = k.split('|');
+      if (!broker) return { rows, target: guessExisting(data, rows) };
+      const known = /pea/i.test(acct) ? 'PEA' : acct === 'CTO' || /default/i.test(acct) ? 'CTO' : undefined;
+      const mine = accounts.filter((a) => sameInstitution(a, broker));
+      const found = mine.find((a) => a.type === (known ?? 'CTO')) ?? (mine.length === 1 && (groups.size === 1 || !known) ? mine[0] : undefined);
+      if (found) return { rows, target: { accountId: found.id } };
+      // Type de compte inconnu et rien d'existant : on laisse choisir.
+      if (!known && parsed.format === 'pdf') return { rows, target: guessExisting(data, rows) };
+      const type: AccountType = known ?? 'CTO';
+      return { rows, target: { create: { name: type === 'PEA' ? `${broker} · PEA` : broker, institution: broker, type } } };
     });
   }
   return [{ rows: parsed.rows, target: guessExisting(data, parsed.rows) }];
