@@ -1,8 +1,10 @@
 import { useMemo, useState, type ChangeEvent } from 'react';
 import { formatMoney, formatNumber } from '../domain/format';
+import { parseAvisOpere } from '../domain/avisOpere';
 import {
   autoTargets,
   FIELDS,
+  guessColumns,
   parseImport,
   previewPositions,
   sanitize,
@@ -40,7 +42,8 @@ function Help() {
       </p>
       <p>
         <strong>Boursorama :</strong> sur le site, ouvrez votre PEA ou compte-titres, onglet <em>Positions</em> (ou <em>Mouvements</em>),
-        copiez le tableau et collez-le ici.
+        copiez le tableau et collez-le ici. Pour l'historique plus ancien, choisissez vos <em>avis d'opéré</em> en PDF
+        (Mes documents › Bourse), plusieurs d'un coup.
       </p>
       <p>
         <strong>Tableau Google Sheets :</strong> ouvrez-le, touchez le coin en haut à gauche pour tout sélectionner, copiez, puis
@@ -86,22 +89,54 @@ export function ImportDialog({ data, onImport, onClose }: Props) {
     }
   };
 
+  const [reading, setReading] = useState('');
+
+  /** Avis d'opéré PDF : une opération par document, tout est lu sur l'appareil. */
+  const readPdfs = async (files: File[]) => {
+    setError('');
+    setRemoved([]);
+    setParsed(null);
+    const { pdfToText } = await import('../pdfText');
+    const rows: ParsedImport['rows'] = [];
+    const skipped: Record<string, number> = {};
+    for (const [i, f] of files.entries()) {
+      setReading(`Lecture des PDF… ${i + 1}/${files.length}`);
+      try {
+        const r = parseAvisOpere(await pdfToText(await f.arrayBuffer()));
+        if (r.row) rows.push({ ...r.row, broker: r.broker, account: r.accountType });
+        else skipped[`${f.name} : ${r.reason}`] = 1;
+      } catch {
+        skipped[`${f.name} : PDF illisible`] = 1;
+      }
+    }
+    setReading('');
+    setFileName(files.length === 1 ? files[0].name : `${files.length} PDF`);
+    setText('');
+    const p: ParsedImport = { format: 'pdf', kind: 'operations', headers: [], columns: guessColumns([]), rows, skipped };
+    setParsed(p);
+    setCols(p.columns);
+    if (rows.length === 0) setError("Aucun achat ni vente n'a pu être lu dans ces PDF.");
+  };
+
   const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0];
+    const files = [...(e.target.files ?? [])];
     e.target.value = '';
-    if (!f) return;
+    if (files.length === 0) return;
     // Le type se lit au contenu : les fichiers venant de Drive n'ont pas toujours d'extension.
-    const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
-    const magic = String.fromCharCode(...head);
-    if (magic.startsWith('PK') || magic.startsWith('%PDF') || /\.(xlsx?|pdf|ods|numbers)$/i.test(f.name)) {
+    const magic = async (f: File) => String.fromCharCode(...new Uint8Array(await f.slice(0, 4).arrayBuffer()));
+    const kinds = await Promise.all(files.map(magic));
+    const pdfs = files.filter((_, i) => kinds[i].startsWith('%PDF'));
+    if (pdfs.length > 0) return readPdfs(pdfs);
+    const f = files[0];
+    if (kinds[0].startsWith('PK') || /\.(xlsx?|ods|numbers)$/i.test(f.name)) {
       setError(
-        "Ce fichier est un tableur ou un PDF, que l'appli ne sait pas encore lire. Choisissez le fichier CSV d'origine, ou ouvrez le tableau, copiez toutes les cellules et collez-les dans la case ci-dessous.",
+        "Ce fichier est un tableur, que l'appli ne sait pas encore lire. Choisissez le fichier CSV d'origine, ou ouvrez le tableau, copiez toutes les cellules et collez-les dans la case ci-dessous.",
       );
       return;
     }
     let raw = await f.text();
     // Fichiers Windows (Excel, banques françaises) : réessayer en Latin-1 si les accents sont illisibles.
-    if (raw.includes('�')) raw = new TextDecoder('windows-1252').decode(await f.arrayBuffer());
+    if (raw.includes('\uFFFD')) raw = new TextDecoder('windows-1252').decode(await f.arrayBuffer());
     setFileName(f.name);
     analyse(raw);
   };
@@ -109,7 +144,7 @@ export function ImportDialog({ data, onImport, onClose }: Props) {
   // Correspondance des colonnes modifiée à la main : on recalcule les lignes.
   const result = useMemo(() => {
     if (!parsed || !cols) return null;
-    if (parsed.format === 'traderepublic' || cols === parsed.columns) return parsed;
+    if (parsed.format !== 'generic' || cols === parsed.columns) return parsed;
     return parseImport(text, cols);
   }, [parsed, cols, text]);
 
@@ -150,9 +185,10 @@ export function ImportDialog({ data, onImport, onClose }: Props) {
         {!result && <Help />}
 
         <label>
-          Fichier exporté (CSV)
+          Fichier exporté (CSV) ou avis d'opéré (PDF, plusieurs à la fois)
           {/* Pas de filtre « accept » : sur Android, Google Drive grise les CSV dont il annonce un autre type. */}
-          <input type="file" onChange={onFile} />
+          <input type="file" multiple onChange={onFile} />
+          {reading && <span className="small">{reading}</span>}
           {fileName && <span className="small">Fichier choisi : {fileName}</span>}
         </label>
         <label>
@@ -181,6 +217,8 @@ export function ImportDialog({ data, onImport, onClose }: Props) {
             <p className="small">
               {result.format === 'traderepublic' ? (
                 <strong>Export Trade Republic reconnu. </strong>
+              ) : result.format === 'pdf' ? (
+                <strong>Avis d'opéré lus. </strong>
               ) : (
                 <strong>Colonnes devinées : vérifiez l'aperçu. </strong>
               )}
