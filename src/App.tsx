@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { AccountForm } from './components/AccountForm';
 import { BottomNav, type Tab } from './components/BottomNav';
+import { Modal } from './components/Modal';
 import { ConfirmDialog, type ConfirmRequest } from './components/ConfirmDialog';
 import { HistoryView } from './components/HistoryView';
 import { HoldingForm } from './components/HoldingForm';
@@ -22,6 +23,7 @@ type Dialog =
   | { kind: 'holding'; holding?: Holding; accountId?: string }
   | { kind: 'tx'; transaction?: Transaction; holdingId?: string; type?: TransactionType }
   | { kind: 'import' }
+  | { kind: 'deleteAccount' }
   | null;
 
 const TABS: Tab[] = ['portefeuille', 'recommandations', 'historique'];
@@ -182,6 +184,7 @@ export default function App() {
             marketTime={market?.generatedAt}
             onAddAccount={() => setDialog({ kind: 'account' })}
             onImport={() => setDialog({ kind: 'import' })}
+            onDeleteAccount={() => setDialog({ kind: 'deleteAccount' })}
             onEditAccount={(account) => setDialog({ kind: 'account', account })}
             onAddHolding={(accountId) => setDialog({ kind: 'holding', accountId })}
             onEditHolding={(holding) => setDialog({ kind: 'holding', holding })}
@@ -215,18 +218,6 @@ export default function App() {
         <AccountForm
           account={dialog.account}
           onSubmit={(input) => p.upsertAccount(input, dialog.account?.id)}
-          onDelete={
-            dialog.account
-              ? () => {
-                  const a = dialog.account!;
-                  const n = holdings.filter((h) => h.accountId === a.id).length;
-                  setDialog(null);
-                  confirmDelete('Supprimer la plateforme', `Supprimer « ${a.name} »${n ? `, ses ${n} titre(s) et leur historique` : ''} ?`, () =>
-                    p.deleteAccount(a.id),
-                  );
-                }
-              : undefined
-          }
           onClose={() => setDialog(null)}
         />
       )}
@@ -262,6 +253,34 @@ export default function App() {
           }
           onClose={() => setDialog(null)}
         />
+      )}
+      {dialog?.kind === 'deleteAccount' && (
+        <Modal title="Supprimer une plateforme" onClose={() => setDialog(null)}>
+          <p className="muted small">Choisissez la plateforme à supprimer.</p>
+          <ul className="pick-list">
+            {data.accounts.map((a) => {
+              const n = holdings.filter((h) => h.accountId === a.id).length;
+              return (
+                <li key={a.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDialog(null);
+                      confirmDelete('Supprimer la plateforme', `Supprimer « ${a.name} »${n ? `, ses ${n} titre(s) et leur historique` : ''} ?`, () =>
+                        p.deleteAccount(a.id),
+                      );
+                    }}
+                  >
+                    <span className="strong">{a.name}</span>
+                    <span className="muted small">
+                      {n} titre{n > 1 ? 's' : ''}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Modal>
       )}
       {dialog?.kind === 'import' && (
         <ImportDialog data={data} onImport={importFrom} onClose={() => setDialog(null)} />
