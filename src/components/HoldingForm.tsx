@@ -47,7 +47,8 @@ export function HoldingForm({ accounts, market, holding, defaultAccountId, onCre
     setName(e.name);
     setSymbol(e.symbol);
     setAssetClass(e.assetClass);
-    setCurrency(e.currency);
+    // Achats en euros par défaut : un cours en dollars est converti à l'affichage.
+    setCurrency('EUR');
     setPicked(true);
     setShowDetails(false);
   };
