@@ -59,6 +59,8 @@ export interface StoredHolding {
   name: string;
   /** Ticker (ex. CW8.PA, AAPL, BTC-EUR) : sert à retrouver le cours du marché. */
   symbol?: string;
+  /** Code ISIN, quand il est connu (sert à retrouver le titre lors d'un import). */
+  isin?: string;
   assetClass: AssetClass;
   /** Dernier prix unitaire saisi à la main (utilisé si le cours du marché n'est pas connu). */
   currentPrice: number;

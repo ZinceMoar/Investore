@@ -104,6 +104,7 @@ export function parsePortfolio(input: unknown): PortfolioData {
       accountId,
       name: str(h.name, 'name'),
       symbol: optStr(h.symbol),
+      isin: optStr(h.isin),
       assetClass: (cls in ASSET_CLASSES ? cls : 'AUTRE') as keyof typeof ASSET_CLASSES,
       currentPrice: num(h.currentPrice, 'currentPrice'),
       currency: optStr(h.currency) ?? 'EUR',

@@ -12,6 +12,7 @@ interface Props {
   currency: string;
   marketTime?: string;
   onAddAccount: () => void;
+  onImport: () => void;
   onEditAccount: (a: Account) => void;
   onDeleteAccount: (a: Account) => void;
   onAddHolding: (accountId?: string) => void;
@@ -52,9 +53,16 @@ export function PortfolioView(p: Props) {
           Une plateforme, c'est là où se trouvent vos investissements : un courtier pour votre PEA, une assurance-vie, un
           compte sur une plateforme crypto, un livret…
         </p>
-        <button className="primary" onClick={p.onAddAccount}>
-          + Ajouter une plateforme
-        </button>
+        <div className="actions center">
+          <button className="primary" onClick={p.onImport}>
+            Importer depuis mes applis
+          </button>
+          <button onClick={p.onAddAccount}>+ Ajouter une plateforme</button>
+        </div>
+        <p className="muted small">
+          Trade Republic, Boursorama… : reprenez vos investissements à partir d'un fichier exporté ou d'un tableau copié, sans tout
+          ressaisir.
+        </p>
       </div>
     );
   }
@@ -92,6 +100,7 @@ export function PortfolioView(p: Props) {
       <div className="section-head">
         <h2>Plateformes</h2>
         <div className="actions">
+          <button onClick={p.onImport}>Importer</button>
           <button onClick={p.onAddAccount}>+ Plateforme</button>
           <button className="primary" onClick={() => p.onAddHolding()}>
             + Investissement
