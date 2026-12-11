@@ -234,7 +234,8 @@ export function buildDirectory(rows) {
 
 const DIRECTORY_SOURCES = [
   'https://live.euronext.com/en/pd_es/data/stocks/download?mics=dm_all_stock',
-  'https://live.euronext.com/en/pd_es/data/track/download?mics=dm_all_etf',
+  // ETF de toutes les places Euronext (Paris, Amsterdam, Bruxelles, Milan, Lisbonne, Dublin, Oslo, EuroTLX).
+  'https://live.euronext.com/pd_es/data/track/download?mics=XPAR,XAMS,XBRU,XMIL,XLIS,XDUB,XOSL,ETLX',
 ];
 
 async function directory() {
@@ -293,7 +294,7 @@ async function main(outFile, directoryFile) {
   if (directoryFile) {
     const items = await directory();
     await writeFile(directoryFile, JSON.stringify({ generatedAt: new Date().toISOString(), items }));
-    console.log(`Annuaire : ${Object.keys(items).length} titres cotés en euros.`);
+    console.log(`Annuaire : ${Object.keys(items).length} titres cotés en euros (actions et ETF).`);
   }
   if (Object.keys(quotes).length === 0) process.exitCode = 1;
 }
