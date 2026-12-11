@@ -1,10 +1,10 @@
 /**
  * Modèle de domaine de l'application.
  *
- * Un « lieu de détention » (Account) est l'endroit où se trouvent les
+ * Une « plateforme » (Account) est l'endroit où se trouvent les
  * investissements : un PEA chez un courtier, une assurance-vie dans une
  * banque, un compte sur une plateforme crypto, etc.
- * Une « ligne » (Holding) est un investissement détenu dans ce lieu.
+ * Une « ligne » (Holding) est un investissement détenu sur cette plateforme.
  */
 
 export const ACCOUNT_TYPES = {

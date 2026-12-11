@@ -38,7 +38,7 @@ export function AccountCard(p: Props) {
         </div>
       </header>
       {holdings.length === 0 ? (
-        <p className="muted empty-account">Aucun investissement dans ce lieu.</p>
+        <p className="muted empty-account">Aucun investissement sur cette plateforme.</p>
       ) : (
         <div className="table-wrap">
           <table>

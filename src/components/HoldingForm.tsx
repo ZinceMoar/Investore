@@ -54,7 +54,7 @@ export function HoldingForm({ accounts, holding, defaultAccountId, onSubmit, onC
     <Modal title={holding ? "Modifier l'investissement" : 'Nouvel investissement'} onClose={onClose}>
       <form onSubmit={submit} className="form">
         <label>
-          Lieu de détention *
+          Plateforme *
           <select required value={accountId} onChange={(e) => setAccountId(e.target.value)}>
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>

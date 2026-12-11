@@ -22,10 +22,10 @@ export function AccountForm({ account, onSubmit, onClose }: Props) {
   };
 
   return (
-    <Modal title={account ? 'Modifier le lieu' : 'Nouveau lieu de détention'} onClose={onClose}>
+    <Modal title={account ? 'Modifier la plateforme' : 'Nouvelle plateforme'} onClose={onClose}>
       <form onSubmit={submit} className="form">
         <label>
-          Type
+          Type de compte
           <select value={type} onChange={(e) => setType(e.target.value as AccountType)}>
             {Object.entries(ACCOUNT_TYPES).map(([k, label]) => (
               <option key={k} value={k}>
@@ -43,7 +43,7 @@ export function AccountForm({ account, onSubmit, onClose }: Props) {
           />
         </label>
         <label>
-          Nom du lieu *
+          Nom *
           <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="ex. PEA Boursorama" />
         </label>
         <label>

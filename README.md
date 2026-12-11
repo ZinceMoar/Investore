@@ -4,10 +4,10 @@ Application web pour suivre tous ses investissements et savoir **où ils se trou
 
 ## Fonctionnalités (v0.1)
 
-- **Lieux de détention** : courtier, banque, assureur, plateforme ; avec leur type (PEA, PEA-PME, CTO, assurance-vie, PER, livret, crypto…).
+- **Plateformes** : courtier, banque, assureur, plateforme ; avec leur type (PEA, PEA-PME, CTO, assurance-vie, PER, livret, crypto…).
 - **Investissements** : nom, ticker/ISIN, classe d'actif, quantité, prix de revient (PRU), prix actuel, devise, notes.
-- **Tableau de bord** : valeur totale, montant investi, plus/moins-value, répartition par lieu et par classe d'actif.
-- Recherche et filtres par type de lieu et classe d'actif.
+- **Tableau de bord** : valeur totale, montant investi, plus/moins-value, répartition par plateforme et par classe d'actif.
+- Recherche et filtres par type de compte et classe d'actif.
 - Export / import JSON pour sauvegarder ses données.
 
 Saisie manuelle pour l'instant. Les données restent dans le navigateur (localStorage) : rien n'est envoyé sur un serveur.

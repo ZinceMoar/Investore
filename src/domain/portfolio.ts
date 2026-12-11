@@ -69,7 +69,7 @@ export function breakdown(
 
 export const byAccount = (accounts: Account[]) => {
   const names = new Map(accounts.map((a) => [a.id, a.name]));
-  return (key: string) => names.get(key) ?? 'Lieu inconnu';
+  return (key: string) => names.get(key) ?? 'Plateforme inconnue';
 };
 
 export const byAssetClassKey = (h: Holding): AssetClass => h.assetClass;
