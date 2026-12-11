@@ -1,3 +1,4 @@
+import { findByIsin } from './catalog';
 import type { Holding } from './types';
 
 export interface NewsItem {
@@ -56,7 +57,8 @@ export interface Valued extends Holding {
 
 /** Valorise une ligne avec le cours du marché quand il est connu et dans la même devise. */
 export function valueHolding(h: Holding, market: MarketData | null): Valued {
-  const quote = findQuote(market, h.symbol);
+  // Sans ticker saisi, l'ISIN (repris d'un import) suffit à retrouver le cours.
+  const quote = findQuote(market, h.symbol) ?? findQuote(market, findByIsin(h.isin)?.symbol);
   const live = !!quote && quote.price !== null && quote.currency === h.currency;
   const price = live ? quote!.price! : h.currentPrice;
   const value = h.quantity * price;

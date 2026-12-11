@@ -172,3 +172,18 @@ describe('choix automatique de la plateforme', () => {
     expect(autoTargets({ ...emptyPortfolio(), accounts, holdings }, pasted)[0].target).toEqual({ accountId: 'b' });
   });
 });
+
+describe('cours retrouvé par ISIN', () => {
+  it('donne le ticker du catalogue à un titre importé et valorise au cours du marché', async () => {
+    const { valueHolding } = await import('./market');
+    const data: PortfolioData = { ...emptyPortfolio(), accounts: [{ id: 'p', name: 'PEA', institution: 'Boursorama', type: 'PEA', createdAt: '' }] };
+    const row = { date: '2026-03-14', type: 'BUY' as const, name: 'ISHS VI-ISMWSPE EOA', isin: 'IE0002XZSHO1', quantity: 400, price: 7, currency: 'EUR' };
+    const next = applyImport(data, 'p', [row]).data;
+    expect(next.holdings[0].symbol).toBe('WPEA.PA');
+    // Ancienne ligne importée sans ticker : l'ISIN suffit.
+    const h = { ...derivePositions(next)[0], symbol: undefined };
+    const market = { generatedAt: '', news: [], quotes: { 'WPEA.PA': { symbol: 'WPEA.PA', name: '', kind: 'ETF', currency: 'EUR', updatedAt: null, price: 6.86, previousClose: 7.03, changePct: null, perf1mPct: null, perfYtdPct: null, perf1yPct: null, sma50: null, sma200: null, rsi14: null, high52: null, low52: null } } };
+    expect(valueHolding(h, market)).toMatchObject({ live: true, currentPrice: 6.86 });
+    expect(valueHolding(h, market).value).toBeCloseTo(400 * 6.86);
+  });
+});

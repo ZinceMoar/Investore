@@ -21,7 +21,7 @@ export const UNIVERSE = [
   { symbol: '^IXIC', name: 'Nasdaq Composite', kind: 'Indice' },
   { symbol: 'GC=F', name: 'Or (once, USD)', kind: 'Change' },
   { symbol: 'EURUSD=X', name: 'Euro / Dollar', kind: 'Change' },
-  ...CATALOG.map((c) => ({ symbol: c.symbol, name: c.name, kind: KIND[c.assetClass] ?? 'Autre' })),
+  ...CATALOG.map((c) => ({ symbol: c.symbol, name: c.name, kind: KIND[c.assetClass] ?? 'Autre', isin: c.isin })),
 ];
 
 const UA = 'Mozilla/5.0 (compatible; investor-app/1.0)';
@@ -94,8 +94,33 @@ export function indicators(closes, timestamps, price, marketTime) {
   };
 }
 
+/** Places européennes en euros, par ordre de préférence, pour retrouver un titre par son ISIN. */
+const EUR_EXCHANGES = ['PAR', 'AMS', 'GER', 'FRA', 'MIL', 'BRU'];
+
+/** Ticker Yahoo d'un ISIN public du catalogue, si le ticker prévu ne répond pas. */
+async function symbolForIsin(isin) {
+  const json = await get(`https://query2.finance.yahoo.com/v1/finance/search?q=${isin}&quotesCount=10&newsCount=0`);
+  const found = (json?.quotes ?? []).filter((q) => EUR_EXCHANGES.includes(q.exchange));
+  found.sort((a, b) => EUR_EXCHANGES.indexOf(a.exchange) - EUR_EXCHANGES.indexOf(b.exchange));
+  return found[0]?.symbol;
+}
+
 async function quote(item) {
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(item.symbol)}?range=1y&interval=1d`;
+  try {
+    const q = await quoteOf(item, item.symbol);
+    if (!item.isin || q.currency === 'EUR') return q;
+  } catch (e) {
+    if (!item.isin) throw e;
+  }
+  // Ticker absent ou pas en euros : on cherche la cotation en euros par l'ISIN.
+  const alt = await symbolForIsin(item.isin);
+  if (!alt || alt === item.symbol) throw new Error(`aucune cotation en euros trouvée pour ${item.isin}`);
+  console.log(`${item.symbol} → ${alt} (par ISIN)`);
+  return { ...(await quoteOf(item, alt)), symbol: item.symbol };
+}
+
+async function quoteOf(item, symbol) {
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1y&interval=1d`;
   const json = await get(url);
   const r = json?.chart?.result?.[0];
   if (!r) throw new Error('réponse vide');
