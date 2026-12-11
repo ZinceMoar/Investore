@@ -42,8 +42,17 @@ export default function App() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+  useEffect(() => {
+    const onPop = () => setTab(tabFromHash());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  // Retour depuis Recommandations ou Historique : revient au Portefeuille avant de quitter l'appli.
   const go = (t: Tab) => {
-    history.replaceState(null, '', `#${t}`);
+    if (t === tab) return window.scrollTo(0, 0);
+    if (tab === 'portefeuille') history.pushState({ fromHome: true }, '', `#${t}`);
+    else if (t === 'portefeuille' && history.state?.fromHome) history.back();
+    else history.replaceState(history.state, '', `#${t}`);
     setTab(t);
     window.scrollTo(0, 0);
   };
@@ -174,12 +183,6 @@ export default function App() {
             onAddAccount={() => setDialog({ kind: 'account' })}
             onImport={() => setDialog({ kind: 'import' })}
             onEditAccount={(account) => setDialog({ kind: 'account', account })}
-            onDeleteAccount={(a) => {
-              const n = holdings.filter((h) => h.accountId === a.id).length;
-              confirmDelete('Supprimer la plateforme', `Supprimer « ${a.name} »${n ? `, ses ${n} titre(s) et leur historique` : ''} ?`, () =>
-                p.deleteAccount(a.id),
-              );
-            }}
             onAddHolding={(accountId) => setDialog({ kind: 'holding', accountId })}
             onEditHolding={(holding) => setDialog({ kind: 'holding', holding })}
             onDeleteHolding={(h) =>
@@ -209,7 +212,23 @@ export default function App() {
       <BottomNav tab={tab} onChange={go} />
 
       {dialog?.kind === 'account' && (
-        <AccountForm account={dialog.account} onSubmit={(input) => p.upsertAccount(input, dialog.account?.id)} onClose={() => setDialog(null)} />
+        <AccountForm
+          account={dialog.account}
+          onSubmit={(input) => p.upsertAccount(input, dialog.account?.id)}
+          onDelete={
+            dialog.account
+              ? () => {
+                  const a = dialog.account!;
+                  const n = holdings.filter((h) => h.accountId === a.id).length;
+                  setDialog(null);
+                  confirmDelete('Supprimer la plateforme', `Supprimer « ${a.name} »${n ? `, ses ${n} titre(s) et leur historique` : ''} ?`, () =>
+                    p.deleteAccount(a.id),
+                  );
+                }
+              : undefined
+          }
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog?.kind === 'holding' && (
         <HoldingForm

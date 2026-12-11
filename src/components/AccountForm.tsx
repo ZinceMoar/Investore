@@ -6,10 +6,12 @@ import { Modal } from './Modal';
 interface Props {
   account?: Account;
   onSubmit: (input: AccountInput) => void;
+  /** Présent en modification : bouton « Supprimer la plateforme ». */
+  onDelete?: () => void;
   onClose: () => void;
 }
 
-export function AccountForm({ account, onSubmit, onClose }: Props) {
+export function AccountForm({ account, onSubmit, onDelete, onClose }: Props) {
   const [name, setName] = useState(account?.name ?? '');
   const [institution, setInstitution] = useState(account?.institution ?? '');
   const [type, setType] = useState<AccountType>(account?.type ?? 'PEA');
@@ -51,6 +53,11 @@ export function AccountForm({ account, onSubmit, onClose }: Props) {
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
         </label>
         <footer className="form-actions">
+          {onDelete && (
+            <button type="button" className="link danger push-left" onClick={onDelete}>
+              Supprimer la plateforme
+            </button>
+          )}
           <button type="button" onClick={onClose}>
             Annuler
           </button>
