@@ -42,6 +42,10 @@ function Help() {
         <strong>Boursorama :</strong> sur le site, ouvrez votre PEA ou compte-titres, onglet <em>Positions</em> (ou <em>Mouvements</em>),
         copiez le tableau et collez-le ici.
       </p>
+      <p>
+        <strong>Tableau Google Sheets :</strong> ouvrez-le, touchez le coin en haut à gauche pour tout sélectionner, copiez, puis
+        collez dans la case ci-dessous.
+      </p>
     </div>
   );
 }
@@ -86,9 +90,12 @@ export function ImportDialog({ data, onImport, onClose }: Props) {
     const f = e.target.files?.[0];
     e.target.value = '';
     if (!f) return;
-    if (/\.(xlsx?|pdf)$/i.test(f.name)) {
+    // Le type se lit au contenu : les fichiers venant de Drive n'ont pas toujours d'extension.
+    const head = new Uint8Array(await f.slice(0, 4).arrayBuffer());
+    const magic = String.fromCharCode(...head);
+    if (magic.startsWith('PK') || magic.startsWith('%PDF') || /\.(xlsx?|pdf|ods|numbers)$/i.test(f.name)) {
       setError(
-        'Ce type de fichier ne peut pas encore être lu. Ouvrez-le et copiez-collez le tableau ci-dessous, ou exportez-le en CSV.',
+        "Ce fichier est un tableur ou un PDF, que l'appli ne sait pas encore lire. Choisissez le fichier CSV d'origine, ou ouvrez le tableau, copiez toutes les cellules et collez-les dans la case ci-dessous.",
       );
       return;
     }
@@ -144,7 +151,8 @@ export function ImportDialog({ data, onImport, onClose }: Props) {
 
         <label>
           Fichier exporté (CSV)
-          <input type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" onChange={onFile} />
+          {/* Pas de filtre « accept » : sur Android, Google Drive grise les CSV dont il annonce un autre type. */}
+          <input type="file" onChange={onFile} />
           {fileName && <span className="small">Fichier choisi : {fileName}</span>}
         </label>
         <label>
