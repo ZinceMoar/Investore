@@ -227,8 +227,7 @@ const rank = (m) => (MARKET_RANK.indexOf(m) + 1 || MARKET_RANK.length + 1);
  * (actions européennes, et actions américaines cotées en euros). Le téléphone y cherche
  * lui-même ses titres : la liste de ce que l'utilisateur détient ne sort jamais de l'appareil.
  */
-export function buildDirectory(rows) {
-  const out = {};
+export function buildDirectory(rows, out = {}) {
   for (const r of rows) {
     const [name, isin, symbol, market, currency, , , , last, , , , , close, closeDate] = r;
     if (!/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(isin ?? '') || currency !== 'EUR') continue;
@@ -247,15 +246,83 @@ const DIRECTORY_SOURCES = [
   'https://live.euronext.com/pd_es/data/track/download?mics=XPAR,XAMS,XBRU,XMIL,XLIS,XDUB,XOSL,ETLX',
 ];
 
+/** Suffixe Yahoo de chaque place Euronext (les places non listées n'ont pas de cours en séance). */
+const YAHOO_SUFFIX = [
+  [/Paris/, '.PA'],
+  [/Amsterdam/, '.AS'],
+  [/Brussels/, '.BR'],
+  [/Milan/, '.MI'],
+  [/Lisbon/, '.LS'],
+  [/Dublin/, '.IR'],
+  [/Oslo/, '.OL'],
+];
+export function yahooSymbol(symbol, market) {
+  const suffix = YAHOO_SUFFIX.find(([re]) => re.test(market ?? ''))?.[1];
+  return suffix && symbol ? symbol.replace(/\s+/g, '-') + suffix : undefined;
+}
+
+/** Dernier cours et heure d'une réponse « spark » Yahoo (formats v7 et v8). */
+export function sparkQuotes(json) {
+  const out = {};
+  for (const r of json?.spark?.result ?? []) {
+    const m = r?.response?.[0]?.meta;
+    if (m?.regularMarketPrice > 0 && m.regularMarketTime) out[r.symbol] = [m.regularMarketPrice, m.regularMarketTime, m.currency];
+  }
+  if (!json?.spark) {
+    for (const [sym, v] of Object.entries(json ?? {})) {
+      const t = v?.timestamp?.at(-1);
+      const c = v?.close?.at(-1);
+      if (c > 0 && t) out[sym] = [c, t, 'EUR'];
+    }
+  }
+  return out;
+}
+
+/**
+ * Cours en séance (≈ 15 min de décalage) de TOUS les titres de l'annuaire, par lots de 20 :
+ * la liste interrogée est publique et complète, elle ne dit rien de ce que l'utilisateur détient.
+ */
+async function intraday(all) {
+  const bySymbol = {};
+  for (const [isin, e] of Object.entries(all)) {
+    const y = yahooSymbol(e[1], e[2]);
+    if (y) (bySymbol[y] ??= []).push(isin);
+  }
+  const symbols = Object.keys(bySymbol);
+  const batches = [];
+  for (let i = 0; i < symbols.length; i += 20) batches.push(symbols.slice(i, i + 20));
+  let updated = 0;
+  await pool(batches, 6, async (batch) => {
+    try {
+      const url = `https://query1.finance.yahoo.com/v7/finance/spark?symbols=${batch.map(encodeURIComponent).join(',')}&range=1d&interval=1d`;
+      const found = sparkQuotes(await get(url, 'json', 2));
+      for (const [sym, [price, time, currency]] of Object.entries(found)) {
+        if (currency && currency !== 'EUR') continue;
+        for (const isin of bySymbol[sym] ?? []) {
+          all[isin][3] = price;
+          all[isin][4] = new Date(time * 1000).toISOString();
+          updated++;
+        }
+      }
+    } catch {
+      /* lot indisponible : on garde la clôture Euronext */
+    }
+  });
+  console.log(`Annuaire : ${updated}/${symbols.length} cours en séance via Yahoo.`);
+  for (const isin of ['FR0000120271', 'FR0000121014']) if (all[isin]) console.log(`  ${all[isin].join(' | ')}`);
+}
+
 async function directory() {
   const all = {};
   for (const url of DIRECTORY_SOURCES) {
     try {
-      Object.assign(all, buildDirectory(parseEuronextCsv(await get(url, 'text', 2))));
+      // Même tri des places d'un fichier à l'autre (un titre de Paris ne doit pas être remplacé par EuroTLX).
+      buildDirectory(parseEuronextCsv(await get(url, 'text', 2)), all);
     } catch (e) {
       console.log(`Annuaire indisponible (${url}) : ${e.message}`);
     }
   }
+  await intraday(all);
   return all;
 }
 
