@@ -9,16 +9,15 @@ export function useMarket() {
   const [market, setMarket] = useState<MarketData | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [directory, setDirectory] = useState<MarketData['directory']>();
-  // Annuaire de tous les titres cotés (une fois par ouverture : cours de clôture).
-  useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}directory.json`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d && typeof d.items === 'object' && setDirectory(d.items))
-      .catch(() => {});
-  }, []);
   useEffect(() => {
     let alive = true;
-    const load = () =>
+    const load = () => {
+      // Annuaire de tous les titres cotés sur Euronext (cours de clôture).
+      fetch(`${import.meta.env.BASE_URL}directory.json`, { cache: 'no-cache' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => alive && d && typeof d.items === 'object' && setDirectory(d.items))
+        .catch(() => {});
+      return (
       fetch(`${import.meta.env.BASE_URL}market.json`, { cache: 'no-cache' })
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
         .then((d: MarketData) => {
@@ -28,7 +27,9 @@ export function useMarket() {
           setState('ready');
         })
         // Hors connexion, on garde les derniers cours chargés.
-        .catch(() => alive && setState((s) => (s === 'ready' ? s : 'unavailable')));
+        .catch(() => alive && setState((s) => (s === 'ready' ? s : 'unavailable')))
+      );
+    };
     load();
     // Rafraîchit quand l'application revient au premier plan, et toutes les 5 minutes si elle reste ouverte.
     const onVisible = () => document.visibilityState === 'visible' && load();

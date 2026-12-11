@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { formatDate, formatMoney, formatNumber, formatPercent, formatSignedMoney, toneOf } from '../domain/format';
-import { sum, type Valued } from '../domain/market';
+import { formatDate, formatDateTime, formatMoney, formatNumber, formatPercent, formatSignedMoney, toneOf } from '../domain/format';
+import { priceFreshness, sum, type Valued } from '../domain/market';
 import { ACCOUNT_TYPES, ASSET_CLASSES, type Account, type AssetClass, type Holding } from '../domain/types';
 import { Sparkline } from './Sparkline';
 
@@ -70,6 +70,7 @@ export function PortfolioView(p: Props) {
   const renderRow = (r: Valued) => {
     const isOpen = open === r.id;
     const c = rowChange(r);
+    const fresh = priceFreshness(r);
     return (
       <li key={r.id} className={isOpen ? 'open' : ''}>
         <button className="line" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.id)}>
@@ -78,6 +79,10 @@ export function PortfolioView(p: Props) {
             <span className="muted small">
               {formatNumber(r.quantity)} × {formatMoney(r.currentPrice, r.currency)}
             </span>
+            {fresh === 'none' && <span className="stale none">⚠ Sans cours du marché : prix d'achat</span>}
+            {fresh === 'old' && (
+              <span className="stale">{r.quote?.closeOnly ? 'Cours de clôture de la veille' : `Cours du ${formatDate(r.priceUpdatedAt)}`}</span>
+            )}
           </span>
           <span className="num">
             <span className="strong">{formatMoney(r.value, r.currency)}</span>
@@ -99,7 +104,11 @@ export function PortfolioView(p: Props) {
               <dd>
                 {formatMoney(r.currentPrice, r.currency)}
                 <div className="muted small">
-                  {r.live ? 'cours du marché' : 'saisi'} au {formatDate(r.priceUpdatedAt)}
+                  {fresh === 'none'
+                    ? `aucun cours du marché trouvé : dernier prix connu (${formatDate(r.priceUpdatedAt)})`
+                    : r.quote?.closeOnly
+                      ? 'cours de clôture de la dernière séance (Euronext)'
+                      : `cours du marché au ${formatDateTime(r.priceUpdatedAt)}${r.quote?.currency && r.quote.currency !== r.currency ? ` (converti depuis ${r.quote.currency})` : ''}`}
                 </div>
               </dd>
               <dt>Montant investi</dt>

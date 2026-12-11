@@ -27,6 +27,8 @@ export interface Quote {
   low52: number | null;
   spark?: number[];
   news?: NewsItem[];
+  /** Cours de clôture de la dernière séance seulement (annuaire Euronext), pas de cours en séance. */
+  closeOnly?: boolean;
 }
 
 export interface MarketData {
@@ -52,6 +54,7 @@ function fromDirectory(market: MarketData | null, isin: string | undefined): Quo
     kind: 'Annuaire',
     currency: 'EUR',
     updatedAt: market!.generatedAt,
+    closeOnly: true,
     price,
     previousClose: null,
     changePct: null,
@@ -86,7 +89,6 @@ export interface Valued extends Holding {
   dayChangePct?: number;
 }
 
-/** Valorise une ligne avec le cours du marché quand il est connu et dans la même devise. */
 /** Taux de conversion d'une devise de cotation vers la devise de la ligne (via EUR/USD). */
 function fxRate(market: MarketData | null, from: string | null, to: string): number | undefined {
   if (!from || from === to) return from ? 1 : undefined;
@@ -125,6 +127,18 @@ export function valueHolding(h: Holding, market: MarketData | null): Valued {
     dayChange: prev ? h.quantity * (price - prev) : undefined,
     dayChangePct: prev ? ((price - prev) / prev) * 100 : undefined,
   };
+}
+
+/**
+ * Fraîcheur du cours d'une ligne : 'none' = aucun cours de marché (prix d'achat ou saisi),
+ * 'old' = clôture de la veille ou cours de plus de 20 heures (marché fermé…), 'fresh' sinon.
+ */
+export function priceFreshness(v: Pick<Valued, 'live' | 'priceUpdatedAt' | 'quote'>, now = Date.now()): 'fresh' | 'old' | 'none' {
+  if (!v.live) return 'none';
+  if (v.quote?.closeOnly) return 'old';
+  const t = v.priceUpdatedAt ? new Date(v.priceUpdatedAt).getTime() : NaN;
+  if (Number.isNaN(t)) return 'old';
+  return now - t > 20 * 3600 * 1000 ? 'old' : 'fresh';
 }
 
 export interface Sum {

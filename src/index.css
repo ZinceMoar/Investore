@@ -241,3 +241,8 @@ button.link.danger { color: var(--neg); }
 .group-toggle .num { display: flex; flex-direction: column; align-items: flex-end; }
 .fold-icon.small { width: 16px; height: 16px; }
 .sub-lines > li > .line { padding-left: 2.1rem; }
+
+/* Cours pas à jour sur une ligne du portefeuille */
+.stale { display: block; font-size: 0.75rem; color: #a5650a; margin-top: 2px; }
+.stale.none { color: var(--neg); font-weight: 600; }
+@media (prefers-color-scheme: dark) { .stale { color: #e0a64a; } .stale.none { color: var(--neg); } }
