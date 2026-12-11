@@ -132,3 +132,24 @@ describe('script de données de marché', () => {
     expect(items[0].title).toBe('Titre & co');
   });
 });
+
+import { searchCatalog, placeOf, CATALOG } from './catalog';
+
+describe('catalogue', () => {
+  it('trouve par nom sans accents, par alias et par ticker', () => {
+    expect(searchCatalog('loreal')[0].symbol).toBe('OR.PA');
+    expect(searchCatalog('msci world').map((e) => e.symbol)).toContain('CW8.PA');
+    expect(searchCatalog('cw8')[0].symbol).toBe('CW8.PA');
+    expect(searchCatalog('bitcoin')[0].symbol).toBe('BTC-EUR');
+    expect(searchCatalog('google')[0].symbol).toBe('GOOGL');
+    expect(searchCatalog('x')).toEqual([]);
+  });
+  it('place de cotation', () => {
+    expect(placeOf('CW8.PA')).toBe('Paris');
+    expect(placeOf('AAPL')).toBe('New York');
+    expect(placeOf('BTC-EUR')).toBe('Crypto');
+  });
+  it('tickers uniques', () => {
+    expect(new Set(CATALOG.map((e) => e.symbol)).size).toBe(CATALOG.length);
+  });
+});
