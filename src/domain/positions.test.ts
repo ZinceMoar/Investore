@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { derivePosition, quantityAt } from './positions';
 import { technicalSignal } from './signals';
 import { valueHolding, findQuote, priceFreshness, type MarketData, type Quote } from './market';
-import type { StoredHolding, Transaction } from './types';
+import type { Holding, StoredHolding, Transaction } from './types';
 import { parsePortfolio } from '../storage/repository';
 // @ts-expect-error script Node sans types
-import { buildDirectory, indicators, parseEuronextCsv, rsi, sma, parseRss } from '../../scripts/fetch-market.mjs';
+import { buildDirectory, indicators, parseEuronextCsv, rsi, sma, parseRss, sparkQuotes, yahooSymbol } from '../../scripts/fetch-market.mjs';
 
 const h: StoredHolding = {
   id: 'h',
@@ -179,5 +179,41 @@ describe('fraîcheur des cours', () => {
     expect(priceFreshness({ live: true, priceUpdatedAt: '2026-12-09T16:30:00Z' }, now)).toBe('old');
     const quote = { closeOnly: true } as Quote;
     expect(priceFreshness({ live: true, priceUpdatedAt: '2026-12-11T14:59:00Z', quote }, now)).toBe('old');
+  });
+});
+
+describe('choix du cours', () => {
+  const base = { symbol: '', name: '', kind: 'Action', previousClose: null, changePct: null, perf1mPct: null, perfYtdPct: null, perf1yPct: null, sma50: null, sma200: null, rsi14: null, high52: null, low52: null };
+  const holding = { id: 'h', accountId: 'a', name: 'Microsoft', isin: 'US5949181045', symbol: 'MSFT', currency: 'EUR', quantity: 2, currentPrice: 100, priceUpdatedAt: '2026-12-01T00:00:00Z', assetClass: 'ACTION' } as unknown as Holding;
+  const market = (time: string | null): MarketData => ({
+    generatedAt: '2026-12-11T15:00:00Z',
+    news: [],
+    quotes: {
+      'EURUSD=X': { ...base, symbol: 'EURUSD=X', currency: 'USD', price: 1.1, updatedAt: '2026-12-11T15:00:00Z' },
+      MSFT: { ...base, symbol: 'MSFT', currency: 'USD', price: 440, updatedAt: '2026-12-11T14:58:00Z' },
+    },
+    directory: { US5949181045: ['MICROSOFT', '1MSF', 'EuroTLX', 380, time] },
+  });
+  it('préfère le cours en séance converti à la clôture en euros de la veille', () => {
+    const v = valueHolding(holding, market(null));
+    expect(v.currentPrice).toBeCloseTo(400);
+    expect(priceFreshness(v, Date.parse('2026-12-11T15:00:00Z'))).toBe('fresh');
+  });
+  it("prend le cours en séance de l'annuaire quand le serveur l'a relevé", () => {
+    const v = valueHolding({ ...holding, symbol: undefined, isin: 'FR0013341781' } as unknown as Holding, {
+      ...market(null),
+      directory: { FR0013341781: ['2CRSI', 'AL2SI', 'Euronext Growth Paris', 18.91, '2026-12-11T14:50:00Z'] },
+    });
+    expect(v.currentPrice).toBe(18.91);
+    expect(v.quote?.closeOnly).toBe(false);
+  });
+});
+
+describe('symboles Yahoo de l’annuaire', () => {
+  it('ajoute le suffixe de la place', () => {
+    expect(yahooSymbol('AL2SI', 'Euronext Growth Paris')).toBe('AL2SI.PA');
+    expect(yahooSymbol('CEMU', 'Euronext Amsterdam')).toBe('CEMU.AS');
+    expect(yahooSymbol('1MSF', 'EuroTLX')).toBeUndefined();
+    expect(sparkQuotes({ spark: { result: [{ symbol: 'A.PA', response: [{ meta: { regularMarketPrice: 2, regularMarketTime: 10, currency: 'EUR' } }] }] } })).toEqual({ 'A.PA': [2, 10, 'EUR'] });
   });
 });

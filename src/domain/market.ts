@@ -47,14 +47,16 @@ export interface MarketData {
 function fromDirectory(market: MarketData | null, isin: string | undefined): Quote | undefined {
   const d = isin ? market?.directory?.[isin] : undefined;
   if (!d) return undefined;
-  const [name, symbol, place, price] = d;
+  const [name, symbol, place, price, time] = d;
+  // Heure ISO = cours en séance relevé par le serveur ; sinon clôture Euronext de la veille.
+  const intraday = !!time && time.includes('T');
   return {
     symbol,
     name: `${name} (${place})`,
     kind: 'Annuaire',
     currency: 'EUR',
-    updatedAt: market!.generatedAt,
-    closeOnly: true,
+    updatedAt: intraday ? time : market!.generatedAt,
+    closeOnly: !intraday,
     price,
     previousClose: null,
     changePct: null,
@@ -105,8 +107,11 @@ export function valueHolding(h: Holding, market: MarketData | null): Valued {
   const candidates = [findQuote(market, h.symbol), findQuote(market, findByIsin(h.isin)?.symbol), fromDirectory(market, h.isin)].filter(
     (q): q is Quote => !!q && q.price !== null,
   );
-  // Une cotation dans la devise de la ligne d'abord (ex. Nvidia en euros), sinon une cotation convertie (dollars → euros).
-  const quote = candidates.find((q) => q.currency === h.currency) ?? candidates.find((q) => fxRate(market, q.currency, h.currency));
+  // Un cours en séance d'abord (une clôture de la veille seulement en dernier recours), dans la devise
+  // de la ligne si possible (ex. Nvidia en euros), sinon converti (dollars → euros).
+  const usable = (q: Quote) => fxRate(market, q.currency, h.currency) !== undefined;
+  const pick = (list: Quote[]) => list.find((q) => q.currency === h.currency) ?? list.find(usable);
+  const quote = pick(candidates.filter((q) => !q.closeOnly)) ?? pick(candidates.filter((q) => q.closeOnly));
   const rate = quote ? fxRate(market, quote.currency, h.currency) : undefined;
   const live = !!quote && rate !== undefined;
   const price = live ? quote!.price! * rate! : h.currentPrice;

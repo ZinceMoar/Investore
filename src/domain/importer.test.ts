@@ -208,7 +208,7 @@ describe('cours en dollars pour une ligne en euros', () => {
     expect(valueHolding(line, market)).toMatchObject({ live: true, currentPrice: 400, value: 800 });
   });
 
-  it('préfère une cotation déjà en euros (annuaire Euronext)', async () => {
+  it('préfère le cours en séance converti à une clôture en euros de la veille (annuaire)', async () => {
     const { valueHolding } = await import('./market');
     const market = {
       generatedAt: '',
@@ -216,6 +216,9 @@ describe('cours en dollars pour une ligne en euros', () => {
       quotes: { MSFT: q('MSFT', 'USD', 480), 'EURUSD=X': q('EURUSD=X', 'USD', 1.2) },
       directory: { US5949181045: ['MICROSOFT', '1MSFT', 'Euronext Global Equity Market', 405, null] as [string, string, string, number, null] },
     };
-    expect(valueHolding(line, market).currentPrice).toBe(405);
+    expect(valueHolding(line, market).currentPrice).toBe(400);
+    const intraday = { ...market, directory: { US5949181045: ['MICROSOFT', '1MSFT', 'Euronext Paris', 405, '2026-12-11T15:00:00Z'] as [string, string, string, number, string] } };
+    // Cotée en euros ET relevée en séance : elle passe devant la conversion.
+    expect(valueHolding(line, intraday).currentPrice).toBe(405);
   });
 });
