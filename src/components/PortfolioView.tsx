@@ -209,7 +209,7 @@ export function PortfolioView(p: Props) {
       <div className="section-head">
         <h2>Plateformes</h2>
         <div className="actions">
-          <button onClick={p.onImport}>Importer</button>
+          <button onClick={p.onImport}>Importer transactions</button>
           <button onClick={p.onAddAccount}>+ Plateforme</button>
           <button className="icon-btn trash-btn" onClick={p.onDeleteAccount} aria-label="Supprimer une plateforme" title="Supprimer une plateforme">
             <svg viewBox="0 0 24 24" aria-hidden="true">
