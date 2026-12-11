@@ -52,17 +52,15 @@ export interface Account {
   createdAt: string;
 }
 
-export interface Holding {
+/** Titre détenu sur une plateforme, tel qu'il est enregistré. */
+export interface StoredHolding {
   id: string;
   accountId: string;
   name: string;
-  /** Ticker, ISIN ou symbole (optionnel). Servira aux futures données de marché. */
+  /** Ticker (ex. CW8.PA, AAPL, BTC-EUR) : sert à retrouver le cours du marché. */
   symbol?: string;
   assetClass: AssetClass;
-  quantity: number;
-  /** Prix de revient unitaire (PRU), optionnel. */
-  unitCost?: number;
-  /** Dernier prix unitaire connu (saisi manuellement pour l'instant). */
+  /** Dernier prix unitaire saisi à la main (utilisé si le cours du marché n'est pas connu). */
   currentPrice: number;
   currency: Currency;
   /** Date de la dernière mise à jour du prix (ISO). */
@@ -71,10 +69,42 @@ export interface Holding {
   createdAt: string;
 }
 
-export interface PortfolioData {
-  version: 1;
-  accounts: Account[];
-  holdings: Holding[];
+/** Titre avec sa position calculée à partir de l'historique des opérations. */
+export interface Holding extends StoredHolding {
+  quantity: number;
+  /** Prix de revient unitaire moyen (PRU), inconnu si un achat n'a pas de prix. */
+  unitCost?: number;
+  /** Plus-value déjà encaissée par des ventes. */
+  realizedGain?: number;
 }
 
-export const emptyPortfolio = (): PortfolioData => ({ version: 1, accounts: [], holdings: [] });
+export type TransactionType = 'BUY' | 'SELL';
+
+/** Achat ou vente d'un titre. */
+export interface Transaction {
+  id: string;
+  holdingId: string;
+  type: TransactionType;
+  /** Date de l'opération (AAAA-MM-JJ). */
+  date: string;
+  quantity: number;
+  /** Prix unitaire ; inconnu pour une position reprise sans prix d'achat. */
+  price?: number;
+  fees?: number;
+  note?: string;
+  /** Position saisie avant l'historique (reprise de l'ancienne version). */
+  initial?: boolean;
+  createdAt: string;
+}
+
+export interface PortfolioData {
+  version: 2;
+  accounts: Account[];
+  holdings: StoredHolding[];
+  transactions: Transaction[];
+}
+
+export const emptyPortfolio = (): PortfolioData => ({ version: 2, accounts: [], holdings: [], transactions: [] });
+
+/** Date du jour en heure locale (AAAA-MM-JJ). */
+export const today = () => new Date().toLocaleDateString('sv-SE');

@@ -1,51 +1,57 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { AccountCard } from './components/AccountCard';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { AccountForm } from './components/AccountForm';
-import { HoldingForm } from './components/HoldingForm';
+import { BottomNav, type Tab } from './components/BottomNav';
 import { ConfirmDialog, type ConfirmRequest } from './components/ConfirmDialog';
-import { Summary } from './components/Summary';
-import { matchesSearch } from './domain/portfolio';
-import { ACCOUNT_TYPES, ASSET_CLASSES, type Account, type Holding } from './domain/types';
-import { parsePortfolio } from './storage/repository';
-import { usePortfolio } from './usePortfolio';
+import { HistoryView } from './components/HistoryView';
+import { HoldingForm } from './components/HoldingForm';
+import { PortfolioView } from './components/PortfolioView';
+import { RecommendationsView } from './components/RecommendationsView';
+import { TransactionForm } from './components/TransactionForm';
 import { backupDue, lastBackupAt, markBackupDone } from './backupReminder';
 import { formatDate } from './domain/format';
+import { valueHolding } from './domain/market';
+import type { Account, Holding, Transaction, TransactionType } from './domain/types';
+import { parsePortfolio } from './storage/repository';
+import { useMarket } from './useMarket';
+import { usePortfolio } from './usePortfolio';
 
 type Dialog =
   | { kind: 'account'; account?: Account }
   | { kind: 'holding'; holding?: Holding; accountId?: string }
+  | { kind: 'tx'; transaction?: Transaction; holdingId?: string; type?: TransactionType }
   | null;
 
+const TABS: Tab[] = ['portefeuille', 'recommandations', 'historique'];
+const tabFromHash = (): Tab => (TABS.find((t) => `#${t}` === location.hash) ?? 'portefeuille');
+
 export default function App() {
-  const { data, status, storageInfo, accountsById, upsertAccount, deleteAccount, upsertHolding, deleteHolding, replaceAll } =
-    usePortfolio();
+  const p = usePortfolio();
+  const { data, holdings, status } = p;
+  const { market, marketState } = useMarket();
+  const [tab, setTab] = useState<Tab>(tabFromHash);
+  const [dialog, setDialog] = useState<Dialog>(null);
   const [ask, setAsk] = useState<ConfirmRequest | null>(null);
   const [reminderHidden, setReminderHidden] = useState(false);
-  const showReminder = status !== 'loading' && !reminderHidden && data.accounts.length > 0 && backupDue();
-  const [dialog, setDialog] = useState<Dialog>(null);
-  const [search, setSearch] = useState('');
-  const [typeFilter, setTypeFilter] = useState('');
-  const [classFilter, setClassFilter] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const visibleHoldings = useMemo(
-    () =>
-      data.holdings.filter((h) => {
-        const account = accountsById.get(h.accountId);
-        return (
-          (!classFilter || h.assetClass === classFilter) &&
-          (!typeFilter || account?.type === typeFilter) &&
-          matchesSearch(h, account, search)
-        );
-      }),
-    [data.holdings, accountsById, classFilter, typeFilter, search],
-  );
-  const filtering = Boolean(search || typeFilter || classFilter);
-  const visibleAccounts = data.accounts.filter(
-    (a) =>
-      (!typeFilter || a.type === typeFilter) &&
-      (!filtering || visibleHoldings.some((h) => h.accountId === a.id) || (!search && !classFilter)),
-  );
+  useEffect(() => {
+    const onHash = () => setTab(tabFromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  const go = (t: Tab) => {
+    history.replaceState(null, '', `#${t}`);
+    setTab(t);
+    window.scrollTo(0, 0);
+  };
+
+  const rows = useMemo(() => holdings.map((h) => valueHolding(h, market)), [holdings, market]);
+  const currency = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const r of rows) totals.set(r.currency, (totals.get(r.currency) ?? 0) + r.value);
+    return [...totals.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'EUR';
+  }, [rows]);
+  const showReminder = status !== 'loading' && !reminderHidden && data.accounts.length > 0 && backupDue();
 
   const exportJson = async () => {
     const json = JSON.stringify(data, null, 2);
@@ -58,15 +64,13 @@ export default function App() {
         | undefined;
       if (downloads) {
         await downloads.save({ filename, data: json });
-        markBackupDone();
-        setReminderHidden(true);
-        return;
+      } else {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+        a.download = filename;
+        a.click();
+        URL.revokeObjectURL(a.href);
       }
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(a.href);
       markBackupDone();
       setReminderHidden(true);
     } catch (err) {
@@ -82,36 +86,27 @@ export default function App() {
       const imported = parsePortfolio(JSON.parse(await file.text()));
       setAsk({
         title: 'Importer une sauvegarde',
-        message: `Remplacer vos données actuelles par ${imported.accounts.length} plateforme(s) et ${imported.holdings.length} investissement(s) ?`,
+        message: `Remplacer vos données actuelles par ${imported.accounts.length} plateforme(s), ${imported.holdings.length} titre(s) et ${imported.transactions.length} opération(s) ?`,
         confirmLabel: 'Remplacer',
         danger: true,
-        onConfirm: () => replaceAll(imported),
+        onConfirm: () => p.replaceAll(imported),
       });
     } catch (err) {
       setAsk({ title: 'Import impossible', message: err instanceof Error ? err.message : String(err) });
     }
   };
 
+  const confirmDelete = (title: string, message: string, onConfirm: () => void) =>
+    setAsk({ title, message, confirmLabel: 'Supprimer', danger: true, onConfirm });
+
   return (
     <div className="app">
       <header className="topbar">
-        <div>
-          <h1>Investor</h1>
-          <p className="muted">Tous vos investissements, et où ils se trouvent.</p>
-        </div>
+        <h1>Investor</h1>
         <div className="actions" hidden={status === 'loading'}>
           <button onClick={exportJson}>Exporter</button>
           <button onClick={() => fileInput.current?.click()}>Importer</button>
           <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={importJson} />
-          <button onClick={() => setDialog({ kind: 'account' })}>+ Plateforme</button>
-          <button
-            className="primary"
-            disabled={data.accounts.length === 0}
-            title={data.accounts.length === 0 ? "Ajoutez d'abord une plateforme" : undefined}
-            onClick={() => setDialog({ kind: 'holding' })}
-          >
-            + Investissement
-          </button>
         </div>
       </header>
 
@@ -120,9 +115,7 @@ export default function App() {
           <div>
             <strong>Sauvegarde du jour</strong>
             <p className="muted small">
-              {lastBackupAt()
-                ? `Dernière sauvegarde le ${formatDate(lastBackupAt()!.toISOString())}.`
-                : "Vous n'avez encore jamais sauvegardé."}{' '}
+              {lastBackupAt() ? `Dernière sauvegarde le ${formatDate(lastBackupAt()!.toISOString())}.` : "Vous n'avez encore jamais sauvegardé."}{' '}
               Enregistrez une copie sur votre appareil : vous pourrez la réimporter avec « Importer ».
             </p>
           </div>
@@ -135,104 +128,88 @@ export default function App() {
         </div>
       )}
 
-      <Summary accounts={data.accounts} holdings={visibleHoldings} />
-
-      {status === 'loading' ? (
-        <p className="muted loading">Chargement de vos investissements…</p>
-      ) : data.accounts.length === 0 ? (
-        <div className="empty">
-          <h2>Commencez par ajouter une plateforme</h2>
-          <p className="muted">
-            Une plateforme, c'est là où se trouvent vos investissements : un courtier pour votre PEA, une assurance-vie,
-            un compte sur une plateforme crypto, un livret…
-          </p>
-          <button className="primary" onClick={() => setDialog({ kind: 'account' })}>
-            + Ajouter une plateforme
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="filters">
-            <input
-              type="search"
-              placeholder="Rechercher (nom, ticker, établissement…)"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Type de compte">
-              <option value="">Tous les types de compte</option>
-              {Object.entries(ACCOUNT_TYPES).map(([k, l]) => (
-                <option key={k} value={k}>
-                  {l}
-                </option>
-              ))}
-            </select>
-            <select value={classFilter} onChange={(e) => setClassFilter(e.target.value)} aria-label="Classe d'actif">
-              <option value="">Toutes les classes d'actif</option>
-              {Object.entries(ASSET_CLASSES).map(([k, l]) => (
-                <option key={k} value={k}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </div>
-          {visibleAccounts.length === 0 && <p className="muted">Aucun résultat.</p>}
-          {visibleAccounts.map((account) => (
-            <AccountCard
-              key={account.id}
-              account={account}
-              holdings={visibleHoldings.filter((h) => h.accountId === account.id)}
-              onEditAccount={() => setDialog({ kind: 'account', account })}
-              onDeleteAccount={() => {
-                const n = data.holdings.filter((h) => h.accountId === account.id).length;
-                setAsk({
-                  title: 'Supprimer la plateforme',
-                  message: `Supprimer « ${account.name} »${n ? ` et ses ${n} investissement(s)` : ''} ?`,
-                  confirmLabel: 'Supprimer',
-                  danger: true,
-                  onConfirm: () => deleteAccount(account.id),
-                });
-              }}
-              onAddHolding={() => setDialog({ kind: 'holding', accountId: account.id })}
-              onEditHolding={(holding) => setDialog({ kind: 'holding', holding })}
-              onDeleteHolding={(h) =>
-                setAsk({
-                  title: "Supprimer l'investissement",
-                  message: `Supprimer « ${h.name} » ?`,
-                  confirmLabel: 'Supprimer',
-                  danger: true,
-                  onConfirm: () => deleteHolding(h.id),
-                })
-              }
-            />
-          ))}
-        </>
-      )}
+      <main>
+        {status === 'loading' ? (
+          <p className="muted loading">Chargement de vos investissements…</p>
+        ) : tab === 'portefeuille' ? (
+          <PortfolioView
+            accounts={data.accounts}
+            rows={rows}
+            currency={currency}
+            marketTime={market?.generatedAt}
+            onAddAccount={() => setDialog({ kind: 'account' })}
+            onEditAccount={(account) => setDialog({ kind: 'account', account })}
+            onDeleteAccount={(a) => {
+              const n = holdings.filter((h) => h.accountId === a.id).length;
+              confirmDelete('Supprimer la plateforme', `Supprimer « ${a.name} »${n ? `, ses ${n} titre(s) et leur historique` : ''} ?`, () =>
+                p.deleteAccount(a.id),
+              );
+            }}
+            onAddHolding={(accountId) => setDialog({ kind: 'holding', accountId })}
+            onEditHolding={(holding) => setDialog({ kind: 'holding', holding })}
+            onDeleteHolding={(h) =>
+              confirmDelete("Supprimer l'investissement", `Supprimer « ${h.name} » et tout son historique ?`, () => p.deleteHolding(h.id))
+            }
+            onTrade={(h, type) => setDialog({ kind: 'tx', holdingId: h.id, type })}
+          />
+        ) : tab === 'recommandations' ? (
+          <RecommendationsView market={market} marketState={marketState} rows={rows} currency={currency} />
+        ) : (
+          <HistoryView
+            transactions={data.transactions}
+            holdingsById={p.holdingsById}
+            accountsById={p.accountsById}
+            onAdd={() => setDialog({ kind: 'tx' })}
+            onEdit={(transaction) => setDialog({ kind: 'tx', transaction })}
+          />
+        )}
+      </main>
 
       <footer className="footer muted small">
-        {storageInfo}
+        {p.storageInfo}
         {status === 'saving' && ' Enregistrement…'}
         {status === 'error' && <span className="error"> L'enregistrement a échoué : exportez une sauvegarde.</span>}
       </footer>
 
-      {ask && <ConfirmDialog request={ask} onClose={() => setAsk(null)} />}
+      <BottomNav tab={tab} onChange={go} />
 
       {dialog?.kind === 'account' && (
-        <AccountForm
-          account={dialog.account}
-          onSubmit={(input) => upsertAccount(input, dialog.account?.id)}
-          onClose={() => setDialog(null)}
-        />
+        <AccountForm account={dialog.account} onSubmit={(input) => p.upsertAccount(input, dialog.account?.id)} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === 'holding' && (
         <HoldingForm
           accounts={data.accounts}
-          holding={dialog.holding}
+          market={market}
+          holding={dialog.holding ? data.holdings.find((h) => h.id === dialog.holding!.id) : undefined}
           defaultAccountId={dialog.accountId}
-          onSubmit={(input) => upsertHolding(input, dialog.holding?.id)}
+          onCreate={p.addHolding}
+          onUpdate={(input) => p.updateHolding(dialog.holding!.id, input)}
           onClose={() => setDialog(null)}
         />
       )}
+      {dialog?.kind === 'tx' && (
+        <TransactionForm
+          holdings={holdings}
+          accountsById={p.accountsById}
+          transactions={data.transactions}
+          transaction={dialog.transaction}
+          defaults={{ holdingId: dialog.holdingId, type: dialog.type }}
+          onSubmit={(input) => p.upsertTransaction(input, dialog.transaction?.id)}
+          onDelete={
+            dialog.transaction
+              ? () => {
+                  const t = dialog.transaction!;
+                  setDialog(null);
+                  confirmDelete("Supprimer l'opération", 'Supprimer cette opération de l’historique ? Les quantités seront recalculées.', () =>
+                    p.deleteTransaction(t.id),
+                  );
+                }
+              : undefined
+          }
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {ask && <ConfirmDialog request={ask} onClose={() => setAsk(null)} />}
     </div>
   );
 }

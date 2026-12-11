@@ -3,7 +3,12 @@ name: Mise en ligne (GitHub Pages)
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
+  schedule:
+    # Mise à jour des cours : toutes les 2 h en semaine (heures de Paris ~8h-22h), une fois le week-end.
+    - cron: '0 6-20/2 * * 1-5'
+    - cron: '0 11 * * 0,6'
 
 permissions:
   contents: read
@@ -11,7 +16,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -19,17 +24,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Les exécutions planifiées partent de la branche par défaut : on publie toujours main.
+          ref: ${{ github.event_name == 'schedule' && 'main' || '' }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run lint
       - run: npm run build
+      - name: Données de marché
+        run: node scripts/fetch-market.mjs dist/market.json || echo "::warning::Données de marché indisponibles"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment:

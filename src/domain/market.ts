@@ -1,0 +1,108 @@
+import type { Holding } from './types';
+
+export interface NewsItem {
+  title: string;
+  link: string;
+  source: string | null;
+  publishedAt: string | null;
+}
+
+export interface Quote {
+  symbol: string;
+  name: string;
+  kind: string;
+  currency: string | null;
+  updatedAt: string | null;
+  price: number | null;
+  previousClose: number | null;
+  changePct: number | null;
+  perf1mPct: number | null;
+  perfYtdPct: number | null;
+  perf1yPct: number | null;
+  sma50: number | null;
+  sma200: number | null;
+  rsi14: number | null;
+  high52: number | null;
+  low52: number | null;
+  spark?: number[];
+  news?: NewsItem[];
+}
+
+export interface MarketData {
+  generatedAt: string;
+  quotes: Record<string, Quote>;
+  news: NewsItem[];
+}
+
+/** Variantes usuelles d'un ticker saisi par l'utilisateur (CW8 → CW8.PA, BTC → BTC-EUR…). */
+export function findQuote(market: MarketData | null, symbol: string | undefined): Quote | undefined {
+  if (!market || !symbol) return undefined;
+  const s = symbol.trim().toUpperCase();
+  const q = market.quotes;
+  return q[s] ?? q[`${s}.PA`] ?? q[`${s}-EUR`] ?? Object.values(q).find((x) => x.symbol.split('.')[0] === s);
+}
+
+export interface Valued extends Holding {
+  quote?: Quote;
+  /** Le prix vient-il du marché (et non d'une saisie) ? */
+  live: boolean;
+  value: number;
+  cost?: number;
+  gain?: number;
+  gainPct?: number;
+  dayChange?: number;
+  dayChangePct?: number;
+}
+
+/** Valorise une ligne avec le cours du marché quand il est connu et dans la même devise. */
+export function valueHolding(h: Holding, market: MarketData | null): Valued {
+  const quote = findQuote(market, h.symbol);
+  const live = !!quote && quote.price !== null && quote.currency === h.currency;
+  const price = live ? quote!.price! : h.currentPrice;
+  const value = h.quantity * price;
+  const cost = h.unitCost === undefined ? undefined : h.quantity * h.unitCost;
+  const gain = cost === undefined ? undefined : value - cost;
+  const prev = live ? quote!.previousClose : null;
+  return {
+    ...h,
+    currentPrice: price,
+    priceUpdatedAt: live && quote!.updatedAt ? quote!.updatedAt : h.priceUpdatedAt,
+    quote,
+    live,
+    value,
+    cost,
+    gain,
+    gainPct: gain !== undefined && cost ? (gain / cost) * 100 : undefined,
+    dayChange: prev ? h.quantity * (price - prev) : undefined,
+    dayChangePct: prev ? ((price - prev) / prev) * 100 : undefined,
+  };
+}
+
+export interface Sum {
+  value: number;
+  cost: number;
+  gain: number;
+  dayChange: number;
+  /** Valeur de veille des lignes dont la variation du jour est connue. */
+  dayBase: number;
+  dayKnown: boolean;
+}
+
+/** Totaux pour les lignes d'une devise donnée. */
+export function sum(rows: Valued[], currency: string): Sum {
+  const s: Sum = { value: 0, cost: 0, gain: 0, dayChange: 0, dayBase: 0, dayKnown: false };
+  for (const r of rows) {
+    if (r.currency !== currency) continue;
+    s.value += r.value;
+    if (r.cost !== undefined) {
+      s.cost += r.cost;
+      s.gain += r.gain!;
+    }
+    if (r.dayChange !== undefined) {
+      s.dayKnown = true;
+      s.dayChange += r.dayChange;
+      s.dayBase += r.value - r.dayChange;
+    }
+  }
+  return s;
+}
