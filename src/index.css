@@ -157,6 +157,7 @@ main { display: flex; flex-direction: column; gap: 1rem; }
 .platform-bar .platform-toggle { flex: 1; min-width: 0; }
 .platform-edit { flex: none; width: 44px; display: flex; align-items: center; justify-content: center; color: var(--muted); border-radius: 0; }
 .platform-edit svg { width: 18px; height: 18px; }
+.platform-foot { display: flex; gap: 1rem; padding: 0.4rem 1rem 0.7rem; flex-wrap: wrap; }
 .trash-btn { display: inline-flex; align-items: center; color: var(--muted); }
 .trash-btn svg { width: 20px; height: 20px; }
 .pick-list { list-style: none; margin: 0.5rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }

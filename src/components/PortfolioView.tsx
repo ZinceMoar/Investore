@@ -216,9 +216,6 @@ export function PortfolioView(p: Props) {
               <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
-          <button className="primary" onClick={() => p.onAddHolding()}>
-            + Investissement
-          </button>
         </div>
       </div>
 
@@ -300,6 +297,11 @@ export function PortfolioView(p: Props) {
                   })
                 : rows.map(renderRow)}
             </ul>
+            <footer className="platform-foot">
+              <button className="link" onClick={() => p.onAddHolding(a.id)}>
+                + Investissement
+              </button>
+            </footer>
             </>
             )}
           </section>
