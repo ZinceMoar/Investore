@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { formatMoney } from '../domain/format';
+import { placeOf, searchCatalog, type CatalogEntry } from '../domain/catalog';
 import { findQuote, type MarketData } from '../domain/market';
 import { ASSET_CLASSES, CURRENCIES, today, type Account, type AssetClass, type StoredHolding } from '../domain/types';
 import type { HoldingInput } from '../usePortfolio';
@@ -36,8 +37,20 @@ export function HoldingForm({ accounts, market, holding, defaultAccountId, onCre
   const [currentPrice, setCurrentPrice] = useState(toField(holding?.currentPrice));
   const [notes, setNotes] = useState(holding?.notes ?? '');
   const [error, setError] = useState('');
+  const [picked, setPicked] = useState(false);
+  const [showDetails, setShowDetails] = useState(!!holding);
 
   const quote = findQuote(market, symbol);
+  const suggestions = picked ? [] : searchCatalog(name, 6);
+
+  const pick = (e: CatalogEntry) => {
+    setName(e.name);
+    setSymbol(e.symbol);
+    setAssetClass(e.assetClass);
+    setCurrency(e.currency);
+    setPicked(true);
+    setShowDetails(false);
+  };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -85,32 +98,70 @@ export function HoldingForm({ accounts, market, holding, defaultAccountId, onCre
             ))}
           </select>
         </label>
-        <div className="row">
-          <label className="grow">
-            Nom *
-            <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="ex. Amundi MSCI World" />
+        <div className="combo">
+          <label>
+            Titre *
+            <input
+              required
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setPicked(false);
+              }}
+              placeholder="Tapez un nom : Amundi MSCI World, Apple, Bitcoin…"
+              autoComplete="off"
+              role="combobox"
+              aria-expanded={suggestions.length > 0}
+              aria-controls="catalog-list"
+            />
           </label>
+          {suggestions.length > 0 && (
+            <ul className="suggestions" id="catalog-list" role="listbox">
+              {suggestions.map((e) => {
+                const q = market?.quotes[e.symbol];
+                return (
+                  <li key={e.symbol} role="option" aria-selected="false">
+                    <button type="button" onClick={() => pick(e)}>
+                      <span className="line-name">
+                        <span className="strong">{e.name}</span>
+                        <span className="muted small">
+                          {e.symbol} · {placeOf(e.symbol)} · {ASSET_CLASSES[e.assetClass]}
+                        </span>
+                      </span>
+                      {q?.price != null && q.currency && <span className="num small">{formatMoney(q.price, q.currency)}</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {!picked && name.trim().length >= 2 && suggestions.length === 0 && !holding && (
+            <p className="hint">Pas dans la liste : gardez ce nom et complétez le ticker ci-dessous si vous le connaissez.</p>
+          )}
+        </div>
+        {picked && (
+          <p className="hint ok">
+            Titre reconnu : {symbol} · {placeOf(symbol)} · {currency}
+            {quote?.price != null && quote.currency ? `, cours ${formatMoney(quote.price, quote.currency)}` : ''}. Le prix se
+            mettra à jour tout seul.{' '}
+            <button type="button" className="link" onClick={() => setShowDetails((v) => !v)}>
+              {showDetails ? 'Masquer les détails' : 'Voir les détails'}
+            </button>
+          </p>
+        )}
+        {(!picked || showDetails) && (
           <label>
             Ticker
             <input
               value={symbol}
               onChange={(e) => setSymbol(e.target.value)}
-              placeholder="ex. CW8.PA"
+              placeholder="ex. CW8.PA, AAPL, BTC-EUR"
               autoCapitalize="characters"
             />
+            {!picked && quote && <span className="hint ok">Cours reconnu : {quote.name}.</span>}
           </label>
-        </div>
-        {quote ? (
-          <p className="hint ok">
-            Cours reconnu : {quote.name}
-            {quote.price !== null && quote.currency ? `, ${formatMoney(quote.price, quote.currency)}` : ''}. Le prix se
-            mettra à jour tout seul.
-          </p>
-        ) : (
-          <p className="hint">
-            Avec le ticker (ex. CW8.PA, AAPL, BTC-EUR), le cours se met à jour tout seul pour les titres suivis.
-          </p>
         )}
+        {(!picked || showDetails) && (
         <div className="row">
           <label className="grow">
             Classe d'actif
@@ -132,6 +183,7 @@ export function HoldingForm({ accounts, market, holding, defaultAccountId, onCre
             </datalist>
           </label>
         </div>
+        )}
         {!holding && (
           <>
             <div className="row">

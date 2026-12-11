@@ -6,53 +6,22 @@
  *
  * Usage : node scripts/fetch-market.mjs <fichier-de-sortie.json>
  */
+import { readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 
+const KIND = { ETF: 'ETF', ACTION: 'Action', CRYPTO: 'Crypto', MATIERE_PREMIERE: 'Matière première' };
+
+/** Titres référencés dans l'application (src/data/catalog.json), plus les indices de référence. */
+const CATALOG = JSON.parse(readFileSync(new URL('../src/data/catalog.json', import.meta.url), 'utf8'));
+
 export const UNIVERSE = [
-  // Indices et grands ETF
   { symbol: '^FCHI', name: 'CAC 40', kind: 'Indice' },
   { symbol: '^STOXX50E', name: 'Euro Stoxx 50', kind: 'Indice' },
   { symbol: '^GSPC', name: 'S&P 500', kind: 'Indice' },
   { symbol: '^IXIC', name: 'Nasdaq Composite', kind: 'Indice' },
-  { symbol: 'CW8.PA', name: 'Amundi MSCI World (PEA)', kind: 'ETF' },
-  { symbol: 'EWLD.PA', name: 'Amundi PEA Monde MSCI World', kind: 'ETF' },
-  { symbol: 'WPEA.PA', name: 'iShares MSCI World Swap PEA', kind: 'ETF' },
-  { symbol: 'ESE.PA', name: 'BNP Paribas Easy S&P 500', kind: 'ETF' },
-  { symbol: 'PUST.PA', name: 'Amundi PEA Nasdaq-100', kind: 'ETF' },
-  { symbol: 'PAEEM.PA', name: 'Amundi PEA Émergents', kind: 'ETF' },
-  { symbol: 'IWDA.AS', name: 'iShares Core MSCI World', kind: 'ETF' },
-  { symbol: 'VWCE.DE', name: 'Vanguard FTSE All-World', kind: 'ETF' },
-  // Actions françaises
-  { symbol: 'MC.PA', name: 'LVMH', kind: 'Action' },
-  { symbol: 'TTE.PA', name: 'TotalEnergies', kind: 'Action' },
-  { symbol: 'AIR.PA', name: 'Airbus', kind: 'Action' },
-  { symbol: 'OR.PA', name: "L'Oréal", kind: 'Action' },
-  { symbol: 'RMS.PA', name: 'Hermès', kind: 'Action' },
-  { symbol: 'SAN.PA', name: 'Sanofi', kind: 'Action' },
-  { symbol: 'SU.PA', name: 'Schneider Electric', kind: 'Action' },
-  { symbol: 'AI.PA', name: 'Air Liquide', kind: 'Action' },
-  { symbol: 'BNP.PA', name: 'BNP Paribas', kind: 'Action' },
-  { symbol: 'SAF.PA', name: 'Safran', kind: 'Action' },
-  { symbol: 'EL.PA', name: 'EssilorLuxottica', kind: 'Action' },
-  { symbol: 'CS.PA', name: 'AXA', kind: 'Action' },
-  { symbol: 'DG.PA', name: 'Vinci', kind: 'Action' },
-  { symbol: 'KER.PA', name: 'Kering', kind: 'Action' },
-  { symbol: 'STLAP.PA', name: 'Stellantis', kind: 'Action' },
-  { symbol: 'CAP.PA', name: 'Capgemini', kind: 'Action' },
-  // Actions américaines
-  { symbol: 'AAPL', name: 'Apple', kind: 'Action' },
-  { symbol: 'MSFT', name: 'Microsoft', kind: 'Action' },
-  { symbol: 'NVDA', name: 'Nvidia', kind: 'Action' },
-  { symbol: 'AMZN', name: 'Amazon', kind: 'Action' },
-  { symbol: 'GOOGL', name: 'Alphabet', kind: 'Action' },
-  { symbol: 'META', name: 'Meta', kind: 'Action' },
-  { symbol: 'TSLA', name: 'Tesla', kind: 'Action' },
-  // Crypto, or, change
-  { symbol: 'BTC-EUR', name: 'Bitcoin', kind: 'Crypto' },
-  { symbol: 'ETH-EUR', name: 'Ethereum', kind: 'Crypto' },
-  { symbol: 'SOL-EUR', name: 'Solana', kind: 'Crypto' },
-  { symbol: 'GC=F', name: 'Or (once)', kind: 'Matière première' },
+  { symbol: 'GC=F', name: 'Or (once, USD)', kind: 'Change' },
   { symbol: 'EURUSD=X', name: 'Euro / Dollar', kind: 'Change' },
+  ...CATALOG.map((c) => ({ symbol: c.symbol, name: c.name, kind: KIND[c.assetClass] ?? 'Autre' })),
 ];
 
 const UA = 'Mozilla/5.0 (compatible; investor-app/1.0)';

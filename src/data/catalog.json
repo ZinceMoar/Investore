@@ -1,0 +1,842 @@
+[
+{
+"symbol": "CW8.PA",
+"name": "Amundi MSCI World Swap (PEA)",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"MSCI World",
+"Monde",
+"CW8"
+]
+},
+{
+"symbol": "EWLD.PA",
+"name": "Amundi PEA Monde MSCI World",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"MSCI World",
+"Monde"
+]
+},
+{
+"symbol": "WPEA.PA",
+"name": "iShares MSCI World Swap PEA",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"MSCI World",
+"Monde"
+]
+},
+{
+"symbol": "DCAM.PA",
+"name": "Amundi PEA Monde MSCI World (DCAM)",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"MSCI World",
+"Monde"
+]
+},
+{
+"symbol": "ESE.PA",
+"name": "BNP Paribas Easy S&P 500",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"S&P 500",
+"SP500",
+"USA"
+]
+},
+{
+"symbol": "PE500.PA",
+"name": "Amundi PEA S&P 500",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"S&P 500",
+"SP500",
+"USA"
+]
+},
+{
+"symbol": "PSP5.PA",
+"name": "Amundi PEA S&P 500 (PSP5)",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"S&P 500",
+"SP500",
+"USA"
+]
+},
+{
+"symbol": "PUST.PA",
+"name": "Amundi PEA Nasdaq-100",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"Nasdaq",
+"USA",
+"tech"
+]
+},
+{
+"symbol": "PAEEM.PA",
+"name": "Amundi PEA Marchés émergents",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"émergents",
+"emerging"
+]
+},
+{
+"symbol": "C50.PA",
+"name": "Amundi Euro Stoxx 50",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"Euro Stoxx",
+"Europe"
+]
+},
+{
+"symbol": "CAC.PA",
+"name": "Amundi CAC 40",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"CAC 40",
+"France"
+]
+},
+{
+"symbol": "MEUD.PA",
+"name": "Amundi Stoxx Europe 600",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"Europe",
+"Stoxx 600"
+]
+},
+{
+"symbol": "ETZ.PA",
+"name": "BNP Paribas Easy Stoxx Europe 600",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"Europe",
+"Stoxx 600"
+]
+},
+{
+"symbol": "RS2K.PA",
+"name": "Amundi Russell 2000",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"small caps",
+"USA"
+]
+},
+{
+"symbol": "GOLD.PA",
+"name": "Amundi Physical Gold (ETC)",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"or",
+"gold"
+]
+},
+{
+"symbol": "IWDA.AS",
+"name": "iShares Core MSCI World",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"MSCI World",
+"Monde"
+]
+},
+{
+"symbol": "EUNL.DE",
+"name": "iShares Core MSCI World (Xetra)",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"MSCI World",
+"Monde",
+"IWDA"
+]
+},
+{
+"symbol": "VWCE.DE",
+"name": "Vanguard FTSE All-World (capitalisant)",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"All-World",
+"Monde"
+]
+},
+{
+"symbol": "SXR8.DE",
+"name": "iShares Core S&P 500",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"S&P 500",
+"SP500",
+"CSPX",
+"USA"
+]
+},
+{
+"symbol": "VUSA.AS",
+"name": "Vanguard S&P 500",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"S&P 500",
+"SP500",
+"USA"
+]
+},
+{
+"symbol": "EQQQ.DE",
+"name": "Invesco Nasdaq-100",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"Nasdaq",
+"USA",
+"tech"
+]
+},
+{
+"symbol": "IS3N.DE",
+"name": "iShares Core MSCI Emerging Markets IMI",
+"assetClass": "ETF",
+"currency": "EUR",
+"aliases": [
+"émergents",
+"emerging",
+"EIMI"
+]
+},
+{
+"symbol": "AC.PA",
+"name": "Accor",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "AI.PA",
+"name": "Air Liquide",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "AIR.PA",
+"name": "Airbus",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "ALO.PA",
+"name": "Alstom",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "MT.AS",
+"name": "ArcelorMittal",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "CS.PA",
+"name": "AXA",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "BNP.PA",
+"name": "BNP Paribas",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "EN.PA",
+"name": "Bouygues",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "BVI.PA",
+"name": "Bureau Veritas",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "CAP.PA",
+"name": "Capgemini",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "CA.PA",
+"name": "Carrefour",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "ACA.PA",
+"name": "Crédit Agricole",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "BN.PA",
+"name": "Danone",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "AM.PA",
+"name": "Dassault Aviation",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "DSY.PA",
+"name": "Dassault Systèmes",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "EDEN.PA",
+"name": "Edenred",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "FGR.PA",
+"name": "Eiffage",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "ENGI.PA",
+"name": "Engie",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "EL.PA",
+"name": "EssilorLuxottica",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "ERF.PA",
+"name": "Eurofins Scientific",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "RMS.PA",
+"name": "Hermès",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "KER.PA",
+"name": "Kering",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "LR.PA",
+"name": "Legrand",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "OR.PA",
+"name": "L'Oréal",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "MC.PA",
+"name": "LVMH",
+"assetClass": "ACTION",
+"currency": "EUR",
+"aliases": [
+"Louis Vuitton",
+"Moët Hennessy"
+]
+},
+{
+"symbol": "ML.PA",
+"name": "Michelin",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "ORA.PA",
+"name": "Orange",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "RI.PA",
+"name": "Pernod Ricard",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "PUB.PA",
+"name": "Publicis",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "RNO.PA",
+"name": "Renault",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "SAF.PA",
+"name": "Safran",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "SGO.PA",
+"name": "Saint-Gobain",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "SAN.PA",
+"name": "Sanofi",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "SU.PA",
+"name": "Schneider Electric",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "GLE.PA",
+"name": "Société Générale",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "SW.PA",
+"name": "Sodexo",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "STLAP.PA",
+"name": "Stellantis",
+"assetClass": "ACTION",
+"currency": "EUR",
+"aliases": [
+"Peugeot",
+"Fiat"
+]
+},
+{
+"symbol": "STMPA.PA",
+"name": "STMicroelectronics",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "TEP.PA",
+"name": "Teleperformance",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "HO.PA",
+"name": "Thales",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "TTE.PA",
+"name": "TotalEnergies",
+"assetClass": "ACTION",
+"currency": "EUR",
+"aliases": [
+"Total"
+]
+},
+{
+"symbol": "URW.PA",
+"name": "Unibail-Rodamco-Westfield",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "VIE.PA",
+"name": "Veolia",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "DG.PA",
+"name": "Vinci",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "ASML.AS",
+"name": "ASML",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "ADYEN.AS",
+"name": "Adyen",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "SAP.DE",
+"name": "SAP",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "SIE.DE",
+"name": "Siemens",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "ALV.DE",
+"name": "Allianz",
+"assetClass": "ACTION",
+"currency": "EUR"
+},
+{
+"symbol": "ITX.MC",
+"name": "Inditex",
+"assetClass": "ACTION",
+"currency": "EUR",
+"aliases": [
+"Zara"
+]
+},
+{
+"symbol": "NESN.SW",
+"name": "Nestlé",
+"assetClass": "ACTION",
+"currency": "CHF"
+},
+{
+"symbol": "NOVO-B.CO",
+"name": "Novo Nordisk",
+"assetClass": "ACTION",
+"currency": "DKK"
+},
+{
+"symbol": "AAPL",
+"name": "Apple",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "MSFT",
+"name": "Microsoft",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "NVDA",
+"name": "Nvidia",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "AMZN",
+"name": "Amazon",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "GOOGL",
+"name": "Alphabet (Google)",
+"assetClass": "ACTION",
+"currency": "USD",
+"aliases": [
+"Google"
+]
+},
+{
+"symbol": "META",
+"name": "Meta (Facebook)",
+"assetClass": "ACTION",
+"currency": "USD",
+"aliases": [
+"Facebook"
+]
+},
+{
+"symbol": "TSLA",
+"name": "Tesla",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "BRK-B",
+"name": "Berkshire Hathaway",
+"assetClass": "ACTION",
+"currency": "USD",
+"aliases": [
+"Buffett"
+]
+},
+{
+"symbol": "AVGO",
+"name": "Broadcom",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "LLY",
+"name": "Eli Lilly",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "JPM",
+"name": "JPMorgan Chase",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "V",
+"name": "Visa",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "MA",
+"name": "Mastercard",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "KO",
+"name": "Coca-Cola",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "PEP",
+"name": "PepsiCo",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "MCD",
+"name": "McDonald's",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "DIS",
+"name": "Disney",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "NFLX",
+"name": "Netflix",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "AMD",
+"name": "AMD",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "INTC",
+"name": "Intel",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "PLTR",
+"name": "Palantir",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "COST",
+"name": "Costco",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "JNJ",
+"name": "Johnson & Johnson",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "PG",
+"name": "Procter & Gamble",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "XOM",
+"name": "ExxonMobil",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "ORCL",
+"name": "Oracle",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "CRM",
+"name": "Salesforce",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "UBER",
+"name": "Uber",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "NKE",
+"name": "Nike",
+"assetClass": "ACTION",
+"currency": "USD"
+},
+{
+"symbol": "BTC-EUR",
+"name": "Bitcoin",
+"assetClass": "CRYPTO",
+"currency": "EUR",
+"aliases": [
+"BTC"
+]
+},
+{
+"symbol": "ETH-EUR",
+"name": "Ethereum",
+"assetClass": "CRYPTO",
+"currency": "EUR",
+"aliases": [
+"ETH",
+"Ether"
+]
+},
+{
+"symbol": "SOL-EUR",
+"name": "Solana",
+"assetClass": "CRYPTO",
+"currency": "EUR",
+"aliases": [
+"SOL"
+]
+},
+{
+"symbol": "XRP-EUR",
+"name": "XRP (Ripple)",
+"assetClass": "CRYPTO",
+"currency": "EUR",
+"aliases": [
+"Ripple"
+]
+},
+{
+"symbol": "BNB-EUR",
+"name": "BNB (Binance Coin)",
+"assetClass": "CRYPTO",
+"currency": "EUR",
+"aliases": [
+"Binance"
+]
+},
+{
+"symbol": "ADA-EUR",
+"name": "Cardano",
+"assetClass": "CRYPTO",
+"currency": "EUR",
+"aliases": [
+"ADA"
+]
+},
+{
+"symbol": "DOGE-EUR",
+"name": "Dogecoin",
+"assetClass": "CRYPTO",
+"currency": "EUR",
+"aliases": [
+"DOGE"
+]
+},
+{
+"symbol": "DOT-EUR",
+"name": "Polkadot",
+"assetClass": "CRYPTO",
+"currency": "EUR",
+"aliases": [
+"DOT"
+]
+},
+{
+"symbol": "LINK-EUR",
+"name": "Chainlink",
+"assetClass": "CRYPTO",
+"currency": "EUR",
+"aliases": [
+"LINK"
+]
+},
+{
+"symbol": "AVAX-EUR",
+"name": "Avalanche",
+"assetClass": "CRYPTO",
+"currency": "EUR",
+"aliases": [
+"AVAX"
+]
+},
+{
+"symbol": "LTC-EUR",
+"name": "Litecoin",
+"assetClass": "CRYPTO",
+"currency": "EUR",
+"aliases": [
+"LTC"
+]
+}
+]
