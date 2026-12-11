@@ -58,7 +58,7 @@ export function parsePortfolio(input: unknown): PortfolioData {
   }
   const now = new Date().toISOString();
   const accounts = input.accounts.map((a, i) => {
-    if (!isObj(a)) throw new Error(`Lieu n°${i + 1} invalide`);
+    if (!isObj(a)) throw new Error(`Plateforme n°${i + 1} invalide`);
     const type = str(a.type, 'type');
     return {
       id: str(a.id, 'id'),
@@ -73,7 +73,7 @@ export function parsePortfolio(input: unknown): PortfolioData {
   const holdings = input.holdings.map((h, i) => {
     if (!isObj(h)) throw new Error(`Investissement n°${i + 1} invalide`);
     const accountId = str(h.accountId, 'accountId');
-    if (!ids.has(accountId)) throw new Error(`Investissement n°${i + 1} : lieu inconnu`);
+    if (!ids.has(accountId)) throw new Error(`Investissement n°${i + 1} : plateforme inconnue`);
     const cls = str(h.assetClass, 'assetClass');
     return {
       id: str(h.id, 'id'),

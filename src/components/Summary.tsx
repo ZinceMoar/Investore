@@ -26,12 +26,12 @@ export function Summary({ accounts, holdings }: Props) {
           sub={pct === undefined ? undefined : formatPercent(pct)}
           tone={gain > 0 ? 'pos' : gain < 0 ? 'neg' : undefined}
         />
-        <Card label="Lieux / lignes" value={`${accounts.length} / ${holdings.length}`} />
+        <Card label="Plateformes / lignes" value={`${accounts.length} / ${holdings.length}`} />
       </div>
       {holdings.length > 0 && (
         <div className="breakdowns">
           <Breakdown
-            title={`Répartition par lieu (${currency})`}
+            title={`Répartition par plateforme (${currency})`}
             slices={breakdown(holdings, currency, (h) => h.accountId, byAccount(accounts))}
             currency={currency}
           />

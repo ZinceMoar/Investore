@@ -36,7 +36,7 @@ describe('portfolio', () => {
     expect(t.valueWithCost).toEqual({ EUR: 100 });
   });
 
-  it('répartit par lieu', () => {
+  it('répartit par plateforme', () => {
     const accounts = [acc('a1', 'PEA'), acc('a2', 'Assurance-vie')];
     const slices = breakdown(
       [h({ currentPrice: 300 }), h({ accountId: 'a2', currentPrice: 100 }), h({ currentPrice: 5, currency: 'USD' })],
@@ -55,7 +55,7 @@ describe('portfolio', () => {
     expect(mainCurrency([h({ currency: 'USD', currentPrice: 1000 }), h({})])).toBe('USD');
   });
 
-  it('recherche dans la ligne et le lieu', () => {
+  it('recherche dans la ligne et la plateforme', () => {
     expect(matchesSearch(h({ symbol: 'CW8' }), undefined, 'cw8')).toBe(true);
     expect(matchesSearch(h({}), acc('a1', 'PEA Boursorama'), 'bourso')).toBe(true);
     expect(matchesSearch(h({}), acc('a1', 'PEA'), 'binance')).toBe(false);
@@ -67,8 +67,8 @@ describe('import', () => {
     const data = parsePortfolio({ accounts: [acc('a1', 'PEA')], holdings: [h({ id: 'h1' })] });
     expect(data.holdings[0].id).toBe('h1');
   });
-  it('rejette une ligne rattachée à un lieu inconnu', () => {
-    expect(() => parsePortfolio({ accounts: [], holdings: [h({})] })).toThrow(/lieu inconnu/);
+  it('rejette une ligne rattachée à une plateforme inconnue', () => {
+    expect(() => parsePortfolio({ accounts: [], holdings: [h({})] })).toThrow(/plateforme inconnue/);
   });
   it('rejette un fichier quelconque', () => {
     expect(() => parsePortfolio({ foo: 1 })).toThrow();

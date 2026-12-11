@@ -56,7 +56,7 @@ export function usePortfolio(repo: PortfolioRepository = defaultRepo) {
     [update],
   );
 
-  /** Supprime le lieu et toutes les lignes qu'il contient. */
+  /** Supprime la plateforme et toutes les lignes qu'il contient. */
   const deleteAccount = useCallback(
     (id: string) =>
       update((d) => ({

@@ -82,7 +82,7 @@ export default function App() {
       const imported = parsePortfolio(JSON.parse(await file.text()));
       setAsk({
         title: 'Importer une sauvegarde',
-        message: `Remplacer vos données actuelles par ${imported.accounts.length} lieu(x) et ${imported.holdings.length} investissement(s) ?`,
+        message: `Remplacer vos données actuelles par ${imported.accounts.length} plateforme(s) et ${imported.holdings.length} investissement(s) ?`,
         confirmLabel: 'Remplacer',
         danger: true,
         onConfirm: () => replaceAll(imported),
@@ -103,11 +103,11 @@ export default function App() {
           <button onClick={exportJson}>Exporter</button>
           <button onClick={() => fileInput.current?.click()}>Importer</button>
           <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={importJson} />
-          <button onClick={() => setDialog({ kind: 'account' })}>+ Lieu</button>
+          <button onClick={() => setDialog({ kind: 'account' })}>+ Plateforme</button>
           <button
             className="primary"
             disabled={data.accounts.length === 0}
-            title={data.accounts.length === 0 ? "Ajoutez d'abord un lieu de détention" : undefined}
+            title={data.accounts.length === 0 ? "Ajoutez d'abord une plateforme" : undefined}
             onClick={() => setDialog({ kind: 'holding' })}
           >
             + Investissement
@@ -141,13 +141,13 @@ export default function App() {
         <p className="muted loading">Chargement de vos investissements…</p>
       ) : data.accounts.length === 0 ? (
         <div className="empty">
-          <h2>Commencez par ajouter un lieu de détention</h2>
+          <h2>Commencez par ajouter une plateforme</h2>
           <p className="muted">
-            Un lieu, c'est l'endroit où se trouvent vos investissements : un PEA chez un courtier, une assurance-vie,
+            Une plateforme, c'est là où se trouvent vos investissements : un courtier pour votre PEA, une assurance-vie,
             un compte sur une plateforme crypto, un livret…
           </p>
           <button className="primary" onClick={() => setDialog({ kind: 'account' })}>
-            + Ajouter un lieu
+            + Ajouter une plateforme
           </button>
         </div>
       ) : (
@@ -159,8 +159,8 @@ export default function App() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Type de lieu">
-              <option value="">Tous les types de lieu</option>
+            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} aria-label="Type de compte">
+              <option value="">Tous les types de compte</option>
               {Object.entries(ACCOUNT_TYPES).map(([k, l]) => (
                 <option key={k} value={k}>
                   {l}
@@ -186,7 +186,7 @@ export default function App() {
               onDeleteAccount={() => {
                 const n = data.holdings.filter((h) => h.accountId === account.id).length;
                 setAsk({
-                  title: 'Supprimer le lieu',
+                  title: 'Supprimer la plateforme',
                   message: `Supprimer « ${account.name} »${n ? ` et ses ${n} investissement(s)` : ''} ?`,
                   confirmLabel: 'Supprimer',
                   danger: true,
