@@ -24,3 +24,16 @@ dist-ssr
 *.sw?
 dist-artifact
 public/market.json
+
+# Secrets et clés (le fichier .env.artifact est volontaire et sans secret)
+.env
+.env.*
+!.env.artifact
+*.pem
+*.key
+*.p12
+
+# Exports de données personnelles (portefeuille, avis d'opéré, relevés)
+*.csv
+*.xlsx
+*.pdf
