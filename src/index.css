@@ -123,6 +123,8 @@ button.primary.danger-fill { background: var(--neg); border-color: var(--neg); c
 .app { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); max-width: 760px; }
 .topbar h1 { font-size: 1.35rem; }
 .topbar .actions button { padding: 0.35rem 0.7rem; font-size: 0.85rem; }
+.topbar .actions .eye-btn { display: inline-flex; align-items: center; padding: 0.3rem 0.55rem; }
+.topbar .actions .eye-btn.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 main { display: flex; flex-direction: column; gap: 1rem; }
 .bottom-nav {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: grid; grid-template-columns: repeat(3, 1fr);
