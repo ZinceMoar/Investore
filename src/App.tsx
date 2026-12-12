@@ -10,7 +10,7 @@ import { PortfolioView } from './components/PortfolioView';
 import { RecommendationsView } from './components/RecommendationsView';
 import { TransactionForm } from './components/TransactionForm';
 import { backupDue, lastBackupAt, markBackupDone } from './backupReminder';
-import { formatDate } from './domain/format';
+import { areAmountsHidden, formatDate, setAmountsHidden } from './domain/format';
 import { applyImport, type ImportTarget, type ParsedImport } from './domain/importer';
 import { valueHolding } from './domain/market';
 import type { Account, Holding, Transaction, TransactionType } from './domain/types';
@@ -37,6 +37,11 @@ export default function App() {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [ask, setAsk] = useState<ConfirmRequest | null>(null);
   const [reminderHidden, setReminderHidden] = useState(false);
+  const [amountsHidden, setHidden] = useState(areAmountsHidden);
+  const toggleAmounts = () => {
+    setAmountsHidden(!amountsHidden);
+    setHidden(!amountsHidden);
+  };
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -147,6 +152,19 @@ export default function App() {
       <header className="topbar">
         <h1>Investor</h1>
         <div className="actions" hidden={status === 'loading'}>
+          <button
+            className={`eye-btn${amountsHidden ? ' on' : ''}`}
+            onClick={toggleAmounts}
+            aria-pressed={amountsHidden}
+            aria-label={amountsHidden ? 'Afficher les montants' : 'Masquer les montants'}
+            title={amountsHidden ? 'Afficher les montants' : 'Masquer les montants'}
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+              <circle cx="12" cy="12" r="3" />
+              {amountsHidden && <line x1="3" y1="3" x2="21" y2="21" />}
+            </svg>
+          </button>
           <button onClick={exportJson}>Exporter</button>
           <button onClick={() => fileInput.current?.click()} title="Recharger une sauvegarde de l'application">
             Restaurer
