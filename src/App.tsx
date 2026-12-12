@@ -150,7 +150,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <h1>Investor</h1>
+        <h1>Investore</h1>
         <div className="actions" hidden={status === 'loading'}>
           <button
             className={`eye-btn${amountsHidden ? ' on' : ''}`}

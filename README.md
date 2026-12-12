@@ -1,4 +1,4 @@
-# Investor
+# Investore
 
 Application web pour suivre tous ses investissements et savoir **où ils se trouvent** (PEA, assurance-vie, compte-titres, plateforme crypto, livret, etc.).
 
@@ -14,7 +14,7 @@ Les cours et actualités viennent de `market.json`, généré par `scripts/fetch
 
 ## Utiliser l'application (sans rien installer)
 
-Adresse : **https://zincemoar.github.io/Investor/**
+Adresse : **https://zincemoar.github.io/Investore/**
 
 Elle s'installe comme une application sur le téléphone (« Sur l'écran d'accueil ») et fonctionne hors connexion. Les données restent sur l'appareil ; un rappel propose chaque jour d'en exporter une sauvegarde.
 
