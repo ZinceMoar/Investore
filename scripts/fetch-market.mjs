@@ -24,7 +24,7 @@ export const UNIVERSE = [
   ...CATALOG.map((c) => ({ symbol: c.symbol, name: c.name, kind: KIND[c.assetClass] ?? 'Autre', isin: c.isin })),
 ];
 
-const UA = 'Mozilla/5.0 (compatible; investor-app/1.0)';
+const UA = 'Mozilla/5.0 (compatible; investore-app/1.0)';
 
 async function get(url, type = 'json', tries = 3) {
   for (let i = 1; ; i++) {
