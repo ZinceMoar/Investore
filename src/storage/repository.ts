@@ -135,5 +135,35 @@ export function parsePortfolio(input: unknown): PortfolioData {
         };
       })
     : legacy;
-  return { version: 2, accounts, holdings, transactions };
+  const cashAccounts = (Array.isArray(input.cashAccounts) ? input.cashAccounts : []).map((c, i) => {
+    if (!isObj(c)) throw new Error(`Compte bancaire n°${i + 1} invalide`);
+    const accountId = str(c.accountId, 'accountId');
+    if (!ids.has(accountId)) throw new Error(`Compte bancaire n°${i + 1} : plateforme inconnue`);
+    return {
+      id: str(c.id, 'id'),
+      accountId,
+      name: str(c.name, 'name'),
+      currency: optStr(c.currency) ?? 'EUR',
+      rate: optNum(c.rate, 'rate'),
+      notes: optStr(c.notes),
+      createdAt: optStr(c.createdAt) ?? now,
+    };
+  });
+  const cashIds = new Set(cashAccounts.map((c) => c.id));
+  const cashEntries = (Array.isArray(input.cashEntries) ? input.cashEntries : []).map((e, i) => {
+    if (!isObj(e)) throw new Error(`Mouvement bancaire n°${i + 1} invalide`);
+    const cashId = str(e.cashId, 'cashId');
+    if (!cashIds.has(cashId)) throw new Error(`Mouvement bancaire n°${i + 1} : compte inconnu`);
+    const date = str(e.date, 'date');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`Mouvement bancaire n°${i + 1} : date invalide`);
+    return {
+      id: str(e.id, 'id'),
+      cashId,
+      kind: e.kind === 'INTEREST' ? ('INTEREST' as const) : ('BALANCE' as const),
+      date,
+      amount: num(e.amount, 'amount'),
+      createdAt: optStr(e.createdAt) ?? now,
+    };
+  });
+  return { version: 2, accounts, holdings, transactions, cashAccounts, cashEntries };
 }

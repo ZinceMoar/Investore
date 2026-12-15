@@ -74,7 +74,7 @@ export function RecommendationsView({ market, marketState, rows, currency }: Pro
 
   const scored = Object.values(market.quotes)
     .map((q) => ({ q, s: technicalSignal(q) }))
-    .filter((x): x is { q: Quote; s: Signal } => x.s !== null && x.q.kind !== 'Change' && x.q.kind !== 'Indice');
+    .filter((x): x is { q: Quote; s: Signal } => x.s !== null && x.q.kind !== 'Change' && x.q.kind !== 'Indice' && x.q.kind !== 'Devise');
   const buys = scored.filter((x) => x.s.score > 0).sort((a, b) => b.s.score - a.s.score || (b.q.perf1mPct ?? 0) - (a.q.perf1mPct ?? 0));
   const sells = scored.filter((x) => x.s.score < 0).sort((a, b) => a.s.score - b.s.score || (a.q.perf1mPct ?? 0) - (b.q.perf1mPct ?? 0));
   const indices = Object.values(market.quotes).filter((q) => q.kind === 'Indice' || q.kind === 'Change');

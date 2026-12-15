@@ -91,14 +91,19 @@ export interface Valued extends Holding {
   dayChangePct?: number;
 }
 
-/** Taux de conversion d'une devise de cotation vers la devise de la ligne (via EUR/USD). */
-function fxRate(market: MarketData | null, from: string | null, to: string): number | undefined {
+/** Nombre d'unités de `currency` pour 1 euro (EURUSD=X, EURAUD=X…), si le cours est connu. */
+function perEuro(market: MarketData | null, currency: string): number | undefined {
+  if (currency === 'EUR') return 1;
+  const p = market?.quotes[`EUR${currency}=X`]?.price;
+  return p ? p : undefined;
+}
+
+/** Taux de conversion d'une devise vers une autre (en passant par l'euro). */
+export function fxRate(market: MarketData | null, from: string | null, to: string): number | undefined {
   if (!from || from === to) return from ? 1 : undefined;
-  const eurusd = market?.quotes['EURUSD=X']?.price;
-  if (!eurusd) return undefined;
-  if (from === 'USD' && to === 'EUR') return 1 / eurusd;
-  if (from === 'EUR' && to === 'USD') return eurusd;
-  return undefined;
+  const a = perEuro(market, from);
+  const b = perEuro(market, to);
+  return a && b ? b / a : undefined;
 }
 
 /** Valorise une ligne avec le cours du marché, converti dans la devise de la ligne si besoin. */

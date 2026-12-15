@@ -260,3 +260,13 @@ button.link.danger { color: var(--neg); }
 .stale { display: block; font-size: 0.75rem; color: #a5650a; margin-top: 2px; }
 .stale.none { color: var(--neg); font-weight: 600; }
 @media (prefers-color-scheme: dark) { .stale { color: #e0a64a; } .stale.none { color: var(--neg); } }
+
+/* Comptes bancaires */
+.cash-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; font-size: 0.9rem; }
+.cash-list li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.35rem 0; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.cash-list li:first-child { border-top: 0; }
+.cash-list .muted { font-size: 0.82rem; }
+.cash-list button.icon-btn { padding: 0 0.3rem; min-height: 0; color: var(--muted); }
+.form label.check { flex-direction: row; align-items: center; gap: 0.5rem; color: var(--text); }
+.cash-switch { margin: 0; }
+.form label.check input { width: auto; flex: none; min-height: 0; margin: 0; }
