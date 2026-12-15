@@ -21,6 +21,8 @@ export const UNIVERSE = [
   { symbol: '^IXIC', name: 'Nasdaq Composite', kind: 'Indice' },
   { symbol: 'GC=F', name: 'Or (once, USD)', kind: 'Change' },
   { symbol: 'EURUSD=X', name: 'Euro / Dollar', kind: 'Change' },
+  // Taux de change pour convertir en euros les comptes tenus dans d'autres devises (non affichés).
+  ...['AUD', 'GBP', 'CHF', 'CAD', 'JPY', 'NZD'].map((c) => ({ symbol: `EUR${c}=X`, name: `Euro / ${c}`, kind: 'Devise' })),
   ...CATALOG.map((c) => ({ symbol: c.symbol, name: c.name, kind: KIND[c.assetClass] ?? 'Autre', isin: c.isin })),
 ];
 

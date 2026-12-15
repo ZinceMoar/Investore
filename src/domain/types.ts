@@ -38,7 +38,7 @@ export const ASSET_CLASSES = {
 } as const;
 export type AssetClass = keyof typeof ASSET_CLASSES;
 
-export const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'CAD'] as const;
+export const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'CAD', 'AUD', 'NZD'] as const;
 export type Currency = string;
 
 export interface Account {
@@ -99,14 +99,47 @@ export interface Transaction {
   createdAt: string;
 }
 
+/**
+ * Compte bancaire rémunéré (livret, compte épargne…) : on suit un solde et des
+ * intérêts, pas une quantité de titres.
+ */
+export interface CashAccount {
+  id: string;
+  /** Plateforme (banque) qui tient le compte. */
+  accountId: string;
+  name: string;
+  /** Devise du compte (ex. AUD) ; converti en euros pour les totaux. */
+  currency: Currency;
+  /** Taux annuel affiché par la banque, en % (facultatif). */
+  rate?: number;
+  notes?: string;
+  createdAt: string;
+}
+
+/** Relevé de solde ou intérêts versés sur un compte bancaire. */
+export interface CashEntry {
+  id: string;
+  cashId: string;
+  /** BALANCE = solde relevé ce jour-là (intérêts déjà inclus) ; INTEREST = intérêts versés. */
+  kind: 'BALANCE' | 'INTEREST';
+  /** AAAA-MM-JJ */
+  date: string;
+  /** Montant dans la devise du compte. */
+  amount: number;
+  createdAt: string;
+}
+
 export interface PortfolioData {
   version: 2;
   accounts: Account[];
   holdings: StoredHolding[];
   transactions: Transaction[];
+  /** Comptes bancaires (absents des sauvegardes plus anciennes). */
+  cashAccounts?: CashAccount[];
+  cashEntries?: CashEntry[];
 }
 
-export const emptyPortfolio = (): PortfolioData => ({ version: 2, accounts: [], holdings: [], transactions: [] });
+export const emptyPortfolio = (): PortfolioData => ({ version: 2, accounts: [], holdings: [], transactions: [], cashAccounts: [], cashEntries: [] });
 
 /** Date du jour en heure locale (AAAA-MM-JJ). */
 export const today = () => new Date().toLocaleDateString('sv-SE');

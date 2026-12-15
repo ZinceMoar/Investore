@@ -22,10 +22,12 @@ interface Props {
   defaultAccountId?: string;
   onCreate: (input: HoldingInput, firstBuy: FirstBuy) => void;
   onUpdate: (input: HoldingInput) => void;
+  /** Bascule vers la saisie d'un compte bancaire (solde + intérêts). */
+  onCash?: (accountId: string) => void;
   onClose: () => void;
 }
 
-export function HoldingForm({ accounts, market, holding, defaultAccountId, onCreate, onUpdate, onClose }: Props) {
+export function HoldingForm({ accounts, market, holding, defaultAccountId, onCreate, onUpdate, onCash, onClose }: Props) {
   const [accountId, setAccountId] = useState(holding?.accountId ?? defaultAccountId ?? accounts[0]?.id ?? '');
   const [name, setName] = useState(holding?.name ?? '');
   const [symbol, setSymbol] = useState(holding?.symbol ?? '');
@@ -99,6 +101,14 @@ export function HoldingForm({ accounts, market, holding, defaultAccountId, onCre
             ))}
           </select>
         </label>
+        {!holding && onCash && (
+          <p className="hint cash-switch">
+            Un compte épargne ou un livret ?{' '}
+            <button type="button" className="link" onClick={() => onCash(accountId)}>
+              Saisir un compte bancaire (solde et intérêts)
+            </button>
+          </p>
+        )}
         <div className="combo">
           <label>
             Titre *

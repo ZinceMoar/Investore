@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { formatDate, formatDateTime, formatMoney, formatNumber, formatPercent, formatSignedMoney, toneOf } from '../domain/format';
+import { formatDate, formatDateTime, formatDay, formatMoney, formatNumber, formatPercent, formatSignedMoney, toneOf } from '../domain/format';
+import { interestByMonth, isCashRow, type CashRow } from '../domain/cash';
 import { priceFreshness, sum, type Valued } from '../domain/market';
-import { ACCOUNT_TYPES, ASSET_CLASSES, type Account, type AssetClass, type Holding } from '../domain/types';
+import { ACCOUNT_TYPES, ASSET_CLASSES, type Account, type AssetClass, type CashEntry, type Holding } from '../domain/types';
 import { Sparkline } from './Sparkline';
 
 type Mode = 'day' | 'total';
@@ -19,7 +20,18 @@ interface Props {
   onEditHolding: (h: Holding) => void;
   onDeleteHolding: (h: Holding) => void;
   onTrade: (h: Holding, type: 'BUY' | 'SELL') => void;
+  onAddCash: (accountId: string) => void;
+  onCashEntry: (r: CashRow, kind: 'BALANCE' | 'INTEREST') => void;
+  onCashImport: (r: CashRow) => void;
+  onEditCash: (r: CashRow) => void;
+  onDeleteCash: (r: CashRow) => void;
+  onDeleteCashEntry: (e: CashEntry, r: CashRow) => void;
 }
+
+const formatMonth = (month: string) =>
+  new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(new Date(`${month}-15T12:00:00`));
+
+const formatRate = (n: number) => `${n.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %`;
 
 function Change({ amount, pct, currency }: { amount?: number; pct?: number; currency: string }) {
   if (amount === undefined) return <span className="muted">—</span>;
@@ -36,6 +48,8 @@ const FOLD_KEY = 'investor.foldedPlatforms';
 export function PortfolioView(p: Props) {
   const [mode, setMode] = useState<Mode>('total');
   const [open, setOpen] = useState<string | null>(null);
+  const [allMonths, setAllMonths] = useState(false);
+  const [showEntries, setShowEntries] = useState(false);
   // Plateformes repliées, mémorisées sur l'appareil.
   const [folded, setFolded] = useState<Set<string>>(() => {
     try {
@@ -67,7 +81,152 @@ export function PortfolioView(p: Props) {
   const rowChange = (r: Valued) =>
     mode === 'total' ? { amount: r.gain, pct: r.gainPct } : { amount: r.dayChange, pct: r.dayChangePct };
 
+  const renderCash = (r: CashRow) => {
+    const isOpen = open === r.id;
+    const c = r.cash;
+    const cur = c.account.currency;
+    const converted = cur !== 'EUR';
+    const months = interestByMonth(c.entries);
+    const shown = allMonths ? months : months.slice(0, 12);
+    return (
+      <li key={r.id} className={isOpen ? 'open' : ''}>
+        <button className="line" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.id)}>
+          <span className="line-name">
+            <span className="strong">{r.name}</span>
+            <span className="muted small">
+              Compte bancaire{converted ? ` · ${formatMoney(c.balance, cur)}` : ''}
+              {c.account.rate !== undefined && ` · ${formatRate(c.account.rate)}`}
+            </span>
+            {c.rate === undefined && cur !== 'EUR' && <span className="stale none">⚠ Taux de change {cur} indisponible</span>}
+          </span>
+          <span className="num">
+            <span className="strong">{formatMoney(r.value, r.currency)}</span>
+            <span className="small">
+              {mode === 'total' ? (
+                <Change amount={r.gain || undefined} currency={r.currency} />
+              ) : (
+                <span className="muted">—</span>
+              )}
+            </span>
+          </span>
+          <span className={`chev ${isOpen ? 'up' : ''}`} aria-hidden="true" />
+        </button>
+        {isOpen && (
+          <div className="detail">
+            <dl>
+              <dt>Solde</dt>
+              <dd>
+                {formatMoney(c.balance, cur)}
+                {c.balanceDate && <div className="muted small">au {formatDay(c.balanceDate)}</div>}
+              </dd>
+              {converted && (
+                <>
+                  <dt>En euros</dt>
+                  <dd>
+                    {c.rate !== undefined ? formatMoney(r.value, 'EUR') : '—'}
+                    <div className="muted small">
+                      {c.rate !== undefined
+                        ? `1 € = ${(1 / c.rate).toLocaleString('fr-FR', { maximumFractionDigits: 4 })} ${cur}, cours du jour`
+                        : 'taux de change indisponible pour le moment'}
+                    </div>
+                  </dd>
+                </>
+              )}
+              {c.account.rate !== undefined && (
+                <>
+                  <dt>Taux annoncé</dt>
+                  <dd>{formatRate(c.account.rate)} par an</dd>
+                </>
+              )}
+              {c.stats.observedYield !== undefined && (
+                <>
+                  <dt>Rendement constaté</dt>
+                  <dd>
+                    ≈ {formatRate(c.stats.observedYield)} par an
+                    <div className="muted small">d'après les intérêts reçus et le solde actuel</div>
+                  </dd>
+                </>
+              )}
+              <dt>Intérêts ce mois-ci</dt>
+              <dd>
+                <Change amount={c.stats.thisMonth || undefined} currency={cur} />
+              </dd>
+              <dt>Sur 12 mois</dt>
+              <dd>
+                <Change amount={c.stats.last12 || undefined} currency={cur} />
+              </dd>
+              <dt>Depuis le début</dt>
+              <dd>
+                <Change amount={c.stats.total || undefined} currency={cur} />
+                {converted && c.rate !== undefined && c.stats.total > 0 && (
+                  <div className="muted small">≈ {formatMoney(r.gain ?? 0, 'EUR')}</div>
+                )}
+              </dd>
+            </dl>
+            {months.length > 0 && (
+              <div>
+                <div className="muted small">Intérêts par mois</div>
+                <ul className="cash-list">
+                  {shown.map((m) => (
+                    <li key={m.month}>
+                      <span>{formatMonth(m.month)}</span>
+                      <span className="pos">{formatSignedMoney(m.amount, cur)}</span>
+                    </li>
+                  ))}
+                </ul>
+                {months.length > 12 && (
+                  <button type="button" className="link" onClick={() => setAllMonths((v) => !v)}>
+                    {allMonths ? 'Afficher les 12 derniers mois' : `Afficher les ${months.length} mois`}
+                  </button>
+                )}
+              </div>
+            )}
+            {r.notes && <p className="muted small">{r.notes}</p>}
+            <div className="actions">
+              <button className="primary" onClick={() => p.onCashEntry(r, 'BALANCE')}>
+                Mettre à jour le solde
+              </button>
+              <button className="buy" onClick={() => p.onCashEntry(r, 'INTEREST')}>
+                + Intérêts
+              </button>
+            </div>
+            <div className="actions">
+              <button onClick={() => p.onCashImport(r)}>Importer un relevé</button>
+              <button onClick={() => p.onEditCash(r)}>Modifier</button>
+              <button className="danger" onClick={() => p.onDeleteCash(r)}>
+                Supprimer
+              </button>
+            </div>
+            <button type="button" className="link" onClick={() => setShowEntries((v) => !v)}>
+              {showEntries ? 'Masquer les saisies' : `Voir les saisies (${c.entries.length})`}
+            </button>
+            {showEntries && (
+              <ul className="cash-list">
+                {[...c.entries]
+                  .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+                  .map((e) => (
+                    <li key={e.id}>
+                      <span>
+                        {formatDay(e.date)} <span className="muted">· {e.kind === 'BALANCE' ? 'solde' : 'intérêts'}</span>
+                      </span>
+                      <span>
+                        {e.kind === 'BALANCE' ? formatMoney(e.amount, cur) : <span className="pos">{formatSignedMoney(e.amount, cur)}</span>}
+                        <button type="button" className="icon-btn" aria-label="Supprimer cette saisie" onClick={() => p.onDeleteCashEntry(e, r)}>
+                          ×
+                        </button>
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </li>
+    );
+  };
+
   const renderRow = (r: Valued) => {
+    if (isCashRow(r)) return renderCash(r);
     const isOpen = open === r.id;
     const c = rowChange(r);
     const fresh = priceFreshness(r);
@@ -300,6 +459,9 @@ export function PortfolioView(p: Props) {
             <footer className="platform-foot">
               <button className="link" onClick={() => p.onAddHolding(a.id)}>
                 + Investissement
+              </button>
+              <button className="link" onClick={() => p.onAddCash(a.id)}>
+                + Compte bancaire
               </button>
             </footer>
             </>

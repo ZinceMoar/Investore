@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { derivePositions } from './domain/positions';
-import { emptyPortfolio, today, type Account, type PortfolioData, type StoredHolding, type Transaction } from './domain/types';
+import { emptyPortfolio, today, type Account, type CashAccount, type CashEntry, type PortfolioData, type StoredHolding, type Transaction } from './domain/types';
 import { createRepository } from './storage';
 import type { PortfolioRepository } from './storage/repository';
 
@@ -10,6 +10,8 @@ const now = () => new Date().toISOString();
 export type AccountInput = Omit<Account, 'id' | 'createdAt'>;
 export type HoldingInput = Omit<StoredHolding, 'id' | 'createdAt'>;
 export type TransactionInput = Omit<Transaction, 'id' | 'createdAt'>;
+export type CashInput = Omit<CashAccount, 'id' | 'createdAt'>;
+export type CashEntryInput = Omit<CashEntry, 'id' | 'createdAt' | 'cashId'>;
 export type SaveStatus = 'loading' | 'ready' | 'saving' | 'error';
 
 export function usePortfolio(repo: PortfolioRepository = defaultRepo) {
@@ -64,11 +66,14 @@ export function usePortfolio(repo: PortfolioRepository = defaultRepo) {
     (id: string) =>
       update((d) => {
         const gone = new Set(d.holdings.filter((h) => h.accountId === id).map((h) => h.id));
+        const goneCash = new Set((d.cashAccounts ?? []).filter((c) => c.accountId === id).map((c) => c.id));
         return {
           ...d,
           accounts: d.accounts.filter((a) => a.id !== id),
           holdings: d.holdings.filter((h) => !gone.has(h.id)),
           transactions: d.transactions.filter((t) => !gone.has(t.holdingId)),
+          cashAccounts: (d.cashAccounts ?? []).filter((c) => !goneCash.has(c.id)),
+          cashEntries: (d.cashEntries ?? []).filter((e) => !goneCash.has(e.cashId)),
         };
       }),
     [update],
@@ -128,6 +133,45 @@ export function usePortfolio(repo: PortfolioRepository = defaultRepo) {
     [update],
   );
 
+  /** Crée ou modifie un compte bancaire ; à la création, `entries` donne le premier solde. */
+  const upsertCash = useCallback(
+    (input: CashInput, id?: string, entries: CashEntryInput[] = []) =>
+      update((d) => {
+        const cashId = id ?? newId();
+        const list = d.cashAccounts ?? [];
+        return {
+          ...d,
+          cashAccounts: id ? list.map((c) => (c.id === id ? { ...c, ...input } : c)) : [...list, { ...input, id: cashId, createdAt: now() }],
+          cashEntries: [...(d.cashEntries ?? []), ...entries.map((e) => ({ ...e, cashId, id: newId(), createdAt: now() }))],
+        };
+      }),
+    [update],
+  );
+
+  const deleteCash = useCallback(
+    (id: string) =>
+      update((d) => ({
+        ...d,
+        cashAccounts: (d.cashAccounts ?? []).filter((c) => c.id !== id),
+        cashEntries: (d.cashEntries ?? []).filter((e) => e.cashId !== id),
+      })),
+    [update],
+  );
+
+  const addCashEntries = useCallback(
+    (cashId: string, entries: CashEntryInput[]) =>
+      update((d) => ({
+        ...d,
+        cashEntries: [...(d.cashEntries ?? []), ...entries.map((e) => ({ ...e, cashId, id: newId(), createdAt: now() }))],
+      })),
+    [update],
+  );
+
+  const deleteCashEntry = useCallback(
+    (id: string) => update((d) => ({ ...d, cashEntries: (d.cashEntries ?? []).filter((e) => e.id !== id) })),
+    [update],
+  );
+
   const replaceAll = useCallback((next: PortfolioData) => update(() => next), [update]);
 
   const holdings = useMemo(() => derivePositions(data), [data]);
@@ -149,6 +193,10 @@ export function usePortfolio(repo: PortfolioRepository = defaultRepo) {
     upsertTransaction,
     deleteTransaction,
     replaceAll,
+    upsertCash,
+    deleteCash,
+    addCashEntries,
+    deleteCashEntry,
   };
 }
 

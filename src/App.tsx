@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { AccountForm } from './components/AccountForm';
 import { BottomNav, type Tab } from './components/BottomNav';
+import { CashEntryForm } from './components/CashEntryForm';
+import { CashForm } from './components/CashForm';
+import { CashImport } from './components/CashImport';
 import { Modal } from './components/Modal';
 import { ConfirmDialog, type ConfirmRequest } from './components/ConfirmDialog';
 import { HistoryView } from './components/HistoryView';
@@ -12,6 +15,7 @@ import { TransactionForm } from './components/TransactionForm';
 import { backupDue, lastBackupAt, markBackupDone } from './backupReminder';
 import { areAmountsHidden, formatDate, setAmountsHidden } from './domain/format';
 import { applyImport, type ImportTarget, type ParsedImport } from './domain/importer';
+import { valueCash, type CashRow } from './domain/cash';
 import { valueHolding } from './domain/market';
 import type { Account, Holding, Transaction, TransactionType } from './domain/types';
 import { parsePortfolio } from './storage/repository';
@@ -23,6 +27,9 @@ type Dialog =
   | { kind: 'holding'; holding?: Holding; accountId?: string }
   | { kind: 'tx'; transaction?: Transaction; holdingId?: string; type?: TransactionType }
   | { kind: 'import' }
+  | { kind: 'cash'; cash?: CashRow; accountId?: string }
+  | { kind: 'cashEntry'; cash: CashRow; entry: 'BALANCE' | 'INTEREST' }
+  | { kind: 'cashImport'; cash: CashRow }
   | { kind: 'deleteAccount' }
   | null;
 
@@ -64,7 +71,14 @@ export default function App() {
     window.scrollTo(0, 0);
   };
 
-  const rows = useMemo(() => holdings.map((h) => valueHolding(h, market)), [holdings, market]);
+  const rows = useMemo(
+    () => [
+      ...holdings.map((h) => valueHolding(h, market)),
+      // Comptes bancaires : solde converti en euros (l'utilisateur suit tout en euros).
+      ...(data.cashAccounts ?? []).map((c) => valueCash(c, data.cashEntries ?? [], market)),
+    ],
+    [holdings, market, data.cashAccounts, data.cashEntries],
+  );
   const currency = useMemo(() => {
     const totals = new Map<string, number>();
     for (const r of rows) totals.set(r.currency, (totals.get(r.currency) ?? 0) + r.value);
@@ -105,7 +119,7 @@ export default function App() {
       const imported = parsePortfolio(JSON.parse(await file.text()));
       setAsk({
         title: 'Importer une sauvegarde',
-        message: `Remplacer vos données actuelles par ${imported.accounts.length} plateforme(s), ${imported.holdings.length} titre(s) et ${imported.transactions.length} opération(s) ?`,
+        message: `Remplacer vos données actuelles par ${imported.accounts.length} plateforme(s), ${imported.holdings.length} titre(s), ${imported.cashAccounts?.length ?? 0} compte(s) bancaire(s) et ${imported.transactions.length} opération(s) ?`,
         confirmLabel: 'Remplacer',
         danger: true,
         onConfirm: () => p.replaceAll(imported),
@@ -210,6 +224,20 @@ export default function App() {
               confirmDelete("Supprimer l'investissement", `Supprimer « ${h.name} » et tout son historique ?`, () => p.deleteHolding(h.id))
             }
             onTrade={(h, type) => setDialog({ kind: 'tx', holdingId: h.id, type })}
+            onAddCash={(accountId) => setDialog({ kind: 'cash', accountId })}
+            onCashEntry={(cash, entry) => setDialog({ kind: 'cashEntry', cash, entry })}
+            onCashImport={(cash) => setDialog({ kind: 'cashImport', cash })}
+            onEditCash={(cash) => setDialog({ kind: 'cash', cash })}
+            onDeleteCash={(r) =>
+              confirmDelete('Supprimer le compte bancaire', `Supprimer « ${r.name} », son solde et l'historique de ses intérêts ?`, () =>
+                p.deleteCash(r.id),
+              )
+            }
+            onDeleteCashEntry={(e) =>
+              confirmDelete('Supprimer la saisie', e.kind === 'BALANCE' ? 'Supprimer ce relevé de solde ?' : 'Supprimer ces intérêts ?', () =>
+                p.deleteCashEntry(e.id),
+              )
+            }
           />
         ) : tab === 'recommandations' ? (
           <RecommendationsView market={market} marketState={marketState} rows={rows} currency={currency} />
@@ -247,6 +275,35 @@ export default function App() {
           defaultAccountId={dialog.accountId}
           onCreate={p.addHolding}
           onUpdate={(input) => p.updateHolding(dialog.holding!.id, input)}
+          onCash={(accountId) => setDialog({ kind: 'cash', accountId })}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'cash' && (
+        <CashForm
+          accounts={data.accounts}
+          cash={dialog.cash?.cash.account}
+          defaultAccountId={dialog.accountId}
+          onSubmit={(input, entries) => p.upsertCash(input, dialog.cash?.id, entries)}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'cashEntry' && (
+        <CashEntryForm
+          kind={dialog.entry}
+          name={dialog.cash.name}
+          currency={dialog.cash.cash.account.currency}
+          current={dialog.cash.cash.balance}
+          onSubmit={(entry) => p.addCashEntries(dialog.cash.id, [entry])}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'cashImport' && (
+        <CashImport
+          name={dialog.cash.name}
+          currency={dialog.cash.cash.account.currency}
+          entries={dialog.cash.cash.entries}
+          onImport={(entries) => p.addCashEntries(dialog.cash.id, entries)}
           onClose={() => setDialog(null)}
         />
       )}
@@ -277,14 +334,14 @@ export default function App() {
           <p className="muted small">Choisissez la plateforme à supprimer.</p>
           <ul className="pick-list">
             {data.accounts.map((a) => {
-              const n = holdings.filter((h) => h.accountId === a.id).length;
+              const n = holdings.filter((h) => h.accountId === a.id).length + (data.cashAccounts ?? []).filter((c) => c.accountId === a.id).length;
               return (
                 <li key={a.id}>
                   <button
                     type="button"
                     onClick={() => {
                       setDialog(null);
-                      confirmDelete('Supprimer la plateforme', `Supprimer « ${a.name} »${n ? `, ses ${n} titre(s) et leur historique` : ''} ?`, () =>
+                      confirmDelete('Supprimer la plateforme', `Supprimer « ${a.name} »${n ? `, ses ${n} ligne(s) et leur historique` : ''} ?`, () =>
                         p.deleteAccount(a.id),
                       );
                     }}
