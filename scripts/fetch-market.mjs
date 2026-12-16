@@ -373,6 +373,74 @@ async function intraday(all) {
   for (const isin of ['FR0000120271', 'FR0000121014']) if (all[isin]) console.log(`  ${all[isin].join(' | ')}`);
 }
 
+/** Texte d'une page HTML : balises retirées, entités courantes décodées, espaces réduits. */
+export function htmlText(html) {
+  return html
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;|&#160;/g, ' ')
+    .replace(/&#8217;|&rsquo;/g, '’')
+    .replace(/&amp;/g, '&')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Fiche publique d'un fonds d'épargne salariale (FCPE) : nom, ISIN, dernière valeur liquidative
+ * et sa date (« Calculé au 11.12.26 »). Renvoie undefined si la page n'a pas ces informations.
+ */
+export function parseFundPage(html) {
+  const text = htmlText(html);
+  const isin = /Code ISIN\s*([A-Z]{2}[A-Z0-9]{9}\d)/.exec(text)?.[1];
+  const nav = /valeur liquidative\s*([\d .]+,\d+)\s*EUR/i.exec(text)?.[1];
+  const date = /Calcul[ée] au\s*(\d{2})\.(\d{2})\.(\d{2,4})/i.exec(text);
+  const title = /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1];
+  const price = nav ? Number(nav.replace(/[ .]/g, '').replace(',', '.')) : NaN;
+  if (!isin || !(price > 0)) return undefined;
+  const year = date ? (date[3].length === 2 ? `20${date[3]}` : date[3]) : null;
+  return { isin, name: title ? htmlText(title) : isin, price, date: date ? `${year}-${date[2]}-${date[1]}` : null };
+}
+
+/** Liens vers les fiches de fonds d'une page de liste. */
+export function fundLinks(html, base) {
+  const out = new Set();
+  for (const m of html.matchAll(/href="([^"]*\/fonds\/[a-z0-9-]+\/?)"/gi)) {
+    const url = new URL(m[1], base).href;
+    if (url !== new URL(base).href) out.add(url);
+  }
+  return [...out];
+}
+
+/**
+ * Fonds non cotés (épargne salariale) : gammes publiques complètes, dont chaque fiche donne la valeur
+ * liquidative. On lit toute la gamme : rien ne dit quels fonds l'utilisateur détient.
+ */
+const FUND_RANGES = [['BNP Paribas ERE', 'https://epargne-retraite-entreprises.bnpparibas/fonds/']];
+
+async function unlistedFunds(all) {
+  for (const [market, list] of FUND_RANGES) {
+    try {
+      const links = fundLinks(await get(list, 'text', 2), list);
+      let added = 0;
+      await pool(links, 3, async (url) => {
+        try {
+          const f = parseFundPage(await get(url, 'text', 2));
+          if (f && !all[f.isin]) {
+            all[f.isin] = [f.name, '', market, f.price, f.date, 'F'];
+            added++;
+          }
+        } catch {
+          /* fiche indisponible */
+        }
+      });
+      console.log(`Annuaire ${market} : +${added} fonds non cotés sur ${links.length} fiches.`);
+    } catch (e) {
+      console.log(`Annuaire indisponible (${market}) : ${e.message}`);
+    }
+  }
+}
+
 async function directory() {
   const all = {};
   for (const url of DIRECTORY_SOURCES) {
@@ -394,6 +462,7 @@ async function directory() {
     }
   }
   await intraday(all);
+  await unlistedFunds(all);
   // Sans aucun cours (ni clôture Euronext ni cours Yahoo), un titre ne servirait à rien.
   for (const [isin, e] of Object.entries(all)) if (!(e[3] > 0)) delete all[isin];
   const byMarket = {};

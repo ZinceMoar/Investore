@@ -158,7 +158,7 @@ export function HoldingForm({ accounts, market, holding, defaultAccountId, onCre
                       <span className="line-name">
                         <span className="strong">{e.name}</span>
                         <span className="muted small">
-                          {e.symbol.replace(/\.[A-Z]+$/, '')} · {e.place} · {ASSET_CLASSES[e.assetClass]}
+                          {[e.symbol.replace(/\.[A-Z]+$/, ''), e.place, ASSET_CLASSES[e.assetClass]].filter(Boolean).join(' · ')}
                           {e.isin ? ` · ${e.isin}` : ''}
                         </span>
                       </span>
@@ -189,7 +189,7 @@ export function HoldingForm({ accounts, market, holding, defaultAccountId, onCre
         )}
         {picked && (
           <p className="hint ok">
-            Titre reconnu : {symbol.replace(/\.[A-Z]+$/, '')} · {place || placeOf(symbol)}
+            Titre reconnu : {[symbol.replace(/\.[A-Z]+$/, ''), place || placeOf(symbol)].filter(Boolean).join(' · ')}
             {isin ? ` · ${isin}` : ''}
             {quote?.price != null && quote.currency ? `, cours ${formatMoney(quote.price, quote.currency)}` : ''}. Le prix se
             mettra à jour tout seul.{' '}
