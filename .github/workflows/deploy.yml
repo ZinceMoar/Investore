@@ -37,6 +37,8 @@ jobs:
       - run: npm test
       - run: npm run lint
       - run: npm run build
+      - name: Sonde (temporaire)
+        run: node scripts/probe.mjs https://funds.amundi-ee.com/ https://www.amundi-ee.com/epargnant https://www.amundi-ee.com/sitemap.xml https://funds.amundi-ee.com/robots.txt https://funds.amundi-ee.com/sitemap.xml || true
       - name: Données de marché
         run: node scripts/fetch-market.mjs dist/market.json dist/directory.json || echo "::warning::Données de marché indisponibles"
       - uses: actions/upload-pages-artifact@v3
