@@ -124,9 +124,13 @@ export function HoldingForm({ accounts, market, holding, defaultAccountId, onCre
               required
               value={name}
               onChange={(e) => {
+                const typed = asIsin(e.target.value);
                 setName(e.target.value);
+                // Un ISIN tapé reste gardé quand on le remplace par le nom du fonds ; celui d'un titre choisi
+                // dans la liste est oublié dès qu'on modifie le nom.
+                if (typed) setIsin(typed);
+                else if (picked) setIsin('');
                 setPicked(false);
-                setIsin('');
               }}
               placeholder="Nom, ticker ou code ISIN : Amundi MSCI World, Apple, LU1681043599…"
               autoComplete="off"
@@ -170,11 +174,19 @@ export function HoldingForm({ accounts, market, holding, defaultAccountId, onCre
               {typedIsin
                 ? !market?.directory
                   ? 'Liste des titres en cours de chargement… Réessayez dans un instant.'
-                  : "Code ISIN inconnu des places de cotation en euros suivies (Euronext, Xetra, Francfort). Vous pouvez enregistrer quand même : remplacez le code par le nom du titre, l'ISIN est gardé et le cours viendra dès qu'il sera connu."
+                  : "Ce code n'est coté sur aucune des places suivies (Euronext, Xetra, Francfort). C'est souvent un fonds non coté en bourse : épargne salariale (FCPE), support d'assurance-vie ou OPCVM. Remplacez le code par le nom du fonds : l'ISIN est gardé. Indiquez son prix (la valeur liquidative de votre relevé) ; il faudra le mettre à jour à la main."
                 : 'Pas dans la liste : essayez le code ISIN (12 caractères, ex. FR0000120271), ou gardez ce nom et complétez le ticker ci-dessous.'}
             </p>
           )}
         </div>
+        {!picked && isin && !typedIsin && (
+          <p className="hint">
+            Code ISIN gardé : {isin}.{' '}
+            <button type="button" className="link" onClick={() => setIsin('')}>
+              Retirer
+            </button>
+          </p>
+        )}
         {picked && (
           <p className="hint ok">
             Titre reconnu : {symbol.replace(/\.[A-Z]+$/, '')} · {place || placeOf(symbol)}
