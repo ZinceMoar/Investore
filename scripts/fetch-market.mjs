@@ -294,6 +294,12 @@ export function addDeutscheBoerse(rows, market, out = {}) {
   return { added, types };
 }
 
+const DIRECTORY_SOURCES = [
+  'https://live.euronext.com/en/pd_es/data/stocks/download?mics=dm_all_stock',
+  // ETF de toutes les places Euronext (Paris, Amsterdam, Bruxelles, Milan, Lisbonne, Dublin, Oslo, EuroTLX).
+  'https://live.euronext.com/pd_es/data/track/download?mics=XPAR,XAMS,XBRU,XMIL,XLIS,XDUB,XOSL,ETLX',
+];
+
 const DEUTSCHE_BOERSE_SOURCES = [
   ['Xetra', 'https://www.cashmarket.deutsche-boerse.com/resource/blob/1528/b52ea43a2edac92e8283d40645d1c076/data/t7-xetr-allTradableInstruments.csv'],
   ['Börse Frankfurt', 'https://www.cashmarket.deutsche-boerse.com/resource/blob/2289108/af62aa4116e6e5ec6953702081cea715/data/t7-xfra-BF-allTradableInstruments.csv'],
