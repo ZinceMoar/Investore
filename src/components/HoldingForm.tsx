@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { formatMoney } from '../domain/format';
-import { placeOf, searchCatalog, type CatalogEntry } from '../domain/catalog';
-import { findQuote, type MarketData } from '../domain/market';
+import { findQuote, fromDirectory, type MarketData } from '../domain/market';
+import { asIsin, placeOf, searchSecurities, type SecurityHit } from '../domain/search';
 import { ASSET_CLASSES, CURRENCIES, today, type Account, type AssetClass, type StoredHolding } from '../domain/types';
 import type { HoldingInput } from '../usePortfolio';
 import { parseNum, toField } from './fields';
@@ -31,6 +31,8 @@ export function HoldingForm({ accounts, market, holding, defaultAccountId, onCre
   const [accountId, setAccountId] = useState(holding?.accountId ?? defaultAccountId ?? accounts[0]?.id ?? '');
   const [name, setName] = useState(holding?.name ?? '');
   const [symbol, setSymbol] = useState(holding?.symbol ?? '');
+  const [isin, setIsin] = useState(holding?.isin ?? '');
+  const [place, setPlace] = useState('');
   const [assetClass, setAssetClass] = useState<AssetClass>(holding?.assetClass ?? 'ETF');
   const [currency, setCurrency] = useState(holding?.currency ?? 'EUR');
   const [quantity, setQuantity] = useState('');
@@ -42,12 +44,16 @@ export function HoldingForm({ accounts, market, holding, defaultAccountId, onCre
   const [picked, setPicked] = useState(false);
   const [showDetails, setShowDetails] = useState(!!holding);
 
-  const quote = findQuote(market, symbol);
-  const suggestions = picked ? [] : searchCatalog(name, 6);
+  // Cours suivi en détail (ticker) ou, à défaut, dernier cours de l'annuaire trouvé par l'ISIN.
+  const quote = findQuote(market, symbol) ?? fromDirectory(market, isin || undefined);
+  const suggestions = picked ? [] : searchSecurities(name, market, 8);
+  const typedIsin = asIsin(name);
 
-  const pick = (e: CatalogEntry) => {
+  const pick = (e: SecurityHit) => {
     setName(e.name);
     setSymbol(e.symbol);
+    setIsin(e.isin ?? '');
+    setPlace(e.place);
     setAssetClass(e.assetClass);
     // Achats en euros par défaut : un cours en dollars est converti à l'affichage.
     setCurrency('EUR');
@@ -64,6 +70,8 @@ export function HoldingForm({ accounts, market, holding, defaultAccountId, onCre
       accountId,
       name: name.trim(),
       symbol: symbol.trim() || undefined,
+      // Un ISIN tapé dans le champ « Titre » est gardé : le cours viendra dès que l'annuaire connaîtra le titre.
+      isin: isin || typedIsin || undefined,
       assetClass,
       currency: cur,
       notes: notes.trim() || undefined,
@@ -118,8 +126,9 @@ export function HoldingForm({ accounts, market, holding, defaultAccountId, onCre
               onChange={(e) => {
                 setName(e.target.value);
                 setPicked(false);
+                setIsin('');
               }}
-              placeholder="Tapez un nom : Amundi MSCI World, Apple, Bitcoin…"
+              placeholder="Nom, ticker ou code ISIN : Amundi MSCI World, Apple, LU1681043599…"
               autoComplete="off"
               role="combobox"
               aria-expanded={suggestions.length > 0}
@@ -130,16 +139,26 @@ export function HoldingForm({ accounts, market, holding, defaultAccountId, onCre
             <ul className="suggestions" id="catalog-list" role="listbox">
               {suggestions.map((e) => {
                 const q = market?.quotes[e.symbol];
+                // Cours en euros d'abord (cotation suivie ou annuaire), sinon dans la devise de la cotation.
+                const shown: [number, string] | undefined =
+                  q?.price != null && q.currency === 'EUR'
+                    ? [q.price, 'EUR']
+                    : e.price != null
+                      ? [e.price, 'EUR']
+                      : q?.price != null && q.currency
+                        ? [q.price, q.currency]
+                        : undefined;
                 return (
-                  <li key={e.symbol} role="option" aria-selected="false">
+                  <li key={e.isin ?? e.symbol} role="option" aria-selected="false">
                     <button type="button" onClick={() => pick(e)}>
                       <span className="line-name">
                         <span className="strong">{e.name}</span>
                         <span className="muted small">
-                          {e.symbol} · {placeOf(e.symbol)} · {ASSET_CLASSES[e.assetClass]}
+                          {e.symbol.replace(/\.[A-Z]+$/, '')} · {e.place} · {ASSET_CLASSES[e.assetClass]}
+                          {e.isin ? ` · ${e.isin}` : ''}
                         </span>
                       </span>
-                      {q?.price != null && q.currency && <span className="num small">{formatMoney(q.price, q.currency)}</span>}
+                      {shown && <span className="num small">{formatMoney(shown[0], shown[1])}</span>}
                     </button>
                   </li>
                 );
@@ -147,12 +166,19 @@ export function HoldingForm({ accounts, market, holding, defaultAccountId, onCre
             </ul>
           )}
           {!picked && name.trim().length >= 2 && suggestions.length === 0 && !holding && (
-            <p className="hint">Pas dans la liste : gardez ce nom et complétez le ticker ci-dessous si vous le connaissez.</p>
+            <p className="hint">
+              {typedIsin
+                ? !market?.directory
+                  ? 'Liste des titres en cours de chargement… Réessayez dans un instant.'
+                  : "Code ISIN inconnu des places de cotation en euros suivies (Euronext, Xetra, Francfort). Vous pouvez enregistrer quand même : remplacez le code par le nom du titre, l'ISIN est gardé et le cours viendra dès qu'il sera connu."
+                : 'Pas dans la liste : essayez le code ISIN (12 caractères, ex. FR0000120271), ou gardez ce nom et complétez le ticker ci-dessous.'}
+            </p>
           )}
         </div>
         {picked && (
           <p className="hint ok">
-            Titre reconnu : {symbol} · {placeOf(symbol)} · {currency}
+            Titre reconnu : {symbol.replace(/\.[A-Z]+$/, '')} · {place || placeOf(symbol)}
+            {isin ? ` · ${isin}` : ''}
             {quote?.price != null && quote.currency ? `, cours ${formatMoney(quote.price, quote.currency)}` : ''}. Le prix se
             mettra à jour tout seul.{' '}
             <button type="button" className="link" onClick={() => setShowDetails((v) => !v)}>

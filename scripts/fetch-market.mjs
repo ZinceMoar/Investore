@@ -228,24 +228,75 @@ const rank = (m) => (MARKET_RANK.indexOf(m) + 1 || MARKET_RANK.length + 1);
  * Annuaire public ISIN → dernier cours en euros de tous les titres cotés sur Euronext
  * (actions européennes, et actions américaines cotées en euros). Le téléphone y cherche
  * lui-même ses titres : la liste de ce que l'utilisateur détient ne sort jamais de l'appareil.
+ * Entrée : [nom, ticker, place, cours, date ou heure, genre] (genre « E » = fonds indiciel / ETP, « A » = action).
  */
-export function buildDirectory(rows, out = {}) {
+export function buildDirectory(rows, out = {}, kind = 'A') {
   for (const r of rows) {
     const [name, isin, symbol, market, currency, , , , last, , , , , close, closeDate] = r;
-    if (!/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(isin ?? '') || currency !== 'EUR') continue;
+    if (!ISIN_RE.test(isin ?? '') || currency !== 'EUR') continue;
     const price = Number(last) || Number(close);
     if (!Number.isFinite(price) || price <= 0) continue;
     const prev = out[isin];
     if (prev && rank(prev[2]) <= rank(market)) continue;
-    out[isin] = [name, symbol, market, price, closeDate || null];
+    out[isin] = [name, symbol, market, price, closeDate || null, kind];
   }
   return out;
 }
 
-const DIRECTORY_SOURCES = [
-  'https://live.euronext.com/en/pd_es/data/stocks/download?mics=dm_all_stock',
-  // ETF de toutes les places Euronext (Paris, Amsterdam, Bruxelles, Milan, Lisbonne, Dublin, Oslo, EuroTLX).
-  'https://live.euronext.com/pd_es/data/track/download?mics=XPAR,XAMS,XBRU,XMIL,XLIS,XDUB,XOSL,ETLX',
+const ISIN_RE = /^[A-Z]{2}[A-Z0-9]{9}\d$/;
+
+/**
+ * Fichier « All tradable instruments » de la Deutsche Börse (Xetra, Börse Frankfurt) : quelques lignes
+ * d'en-tête, puis un tableau « ; » dont on lit les colonnes par leur nom.
+ */
+export function parseT7Csv(text) {
+  const rows = parseEuronextCsv(text);
+  const h = rows.findIndex((r) => r.includes('ISIN') && r.includes('Mnemonic'));
+  if (h < 0) return [];
+  const head = rows[h];
+  return rows.slice(h + 1).map((r) => Object.fromEntries(head.map((k, i) => [k, r[i] ?? ''])));
+}
+
+/** Abréviations des noms Deutsche Börse (« ISHSIII-CORE MSCI WLD ») rendues lisibles et cherchables. */
+export function readableName(name) {
+  return name
+    .replace(/^ISHS?[IVX]*[- ]+/i, 'iShares ')
+    .replace(/^XTR\.?(\(IE\))?[- ]*/i, 'Xtrackers ')
+    .replace(/^AIS-/i, 'Amundi ')
+    .replace(/^AMU(NDI)?[- .]+/i, 'Amundi ')
+    .replace(/^VANG(UARD)?[- .]+/i, 'Vanguard ')
+    .replace(/^INV(ESCO)?\.?[- ]+/i, 'Invesco ')
+    .replace(/^SPDR[- ]+/i, 'SPDR ')
+    .replace(/^WISDOMTREE[- ]+|^WIS[- ]+/i, 'WisdomTree ')
+    .replace(/\bWLD\b/g, 'WORLD')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+/** Types d'instruments gardés : actions, certificats de dépôt, fonds indiciels et autres ETP (pas d'obligations ni de warrants). */
+const T7_KINDS = { CS: 'A', PS: 'A', DR: 'A', ADR: 'A', GDR: 'A', REIT: 'A', ETF: 'E', ETC: 'E', ETN: 'E', ETP: 'E' };
+
+/** Ajoute à l'annuaire les titres cotés en euros d'une place allemande, quand l'ISIN n'y est pas déjà. */
+export function addDeutscheBoerse(rows, market, out = {}) {
+  const types = {};
+  let added = 0;
+  for (const r of rows) {
+    const isin = r.ISIN;
+    const type = (r['Instrument Type'] ?? '').toUpperCase();
+    types[type] = (types[type] ?? 0) + 1;
+    const kind = T7_KINDS[type];
+    const currency = r.Currency ?? r['Settlement Currency'] ?? 'EUR';
+    if (!kind || !ISIN_RE.test(isin ?? '') || !r.Mnemonic || (currency && currency !== 'EUR') || out[isin]) continue;
+    if (r['Instrument Status'] && !/active/i.test(r['Instrument Status'])) continue;
+    out[isin] = [readableName(r.Instrument || isin), r.Mnemonic, market, null, null, kind];
+    added++;
+  }
+  return { added, types };
+}
+
+const DEUTSCHE_BOERSE_SOURCES = [
+  ['Xetra', 'https://www.cashmarket.deutsche-boerse.com/resource/blob/1528/b52ea43a2edac92e8283d40645d1c076/data/t7-xetr-allTradableInstruments.csv'],
+  ['Börse Frankfurt', 'https://www.cashmarket.deutsche-boerse.com/resource/blob/2289108/af62aa4116e6e5ec6953702081cea715/data/t7-xfra-BF-allTradableInstruments.csv'],
 ];
 
 /** Suffixe Yahoo de chaque place Euronext (les places non listées n'ont pas de cours en séance). */
@@ -257,6 +308,8 @@ const YAHOO_SUFFIX = [
   [/Lisbon/, '.LS'],
   [/Dublin/, '.IR'],
   [/Oslo/, '.OL'],
+  [/Xetra/, '.DE'],
+  [/Frankfurt/, '.F'],
 ];
 export function yahooSymbol(symbol, market) {
   const suffix = YAHOO_SUFFIX.find(([re]) => re.test(market ?? ''))?.[1];
@@ -319,12 +372,27 @@ async function directory() {
   for (const url of DIRECTORY_SOURCES) {
     try {
       // Même tri des places d'un fichier à l'autre (un titre de Paris ne doit pas être remplacé par EuroTLX).
-      buildDirectory(parseEuronextCsv(await get(url, 'text', 2)), all);
+      buildDirectory(parseEuronextCsv(await get(url, 'text', 2)), all, url.includes('/track/') ? 'E' : 'A');
     } catch (e) {
       console.log(`Annuaire indisponible (${url}) : ${e.message}`);
     }
   }
+  console.log(`Annuaire Euronext : ${Object.keys(all).length} titres.`);
+  // Titres absents d'Euronext (fonds indiciels de Francfort, actions américaines…), cotés en euros en Allemagne.
+  for (const [market, url] of DEUTSCHE_BOERSE_SOURCES) {
+    try {
+      const { added, types } = addDeutscheBoerse(parseT7Csv(await get(url, 'text', 2)), market, all);
+      console.log(`Annuaire ${market} : +${added} titres. Types lus : ${JSON.stringify(types)}`);
+    } catch (e) {
+      console.log(`Annuaire indisponible (${market}) : ${e.message}`);
+    }
+  }
   await intraday(all);
+  // Sans aucun cours (ni clôture Euronext ni cours Yahoo), un titre ne servirait à rien.
+  for (const [isin, e] of Object.entries(all)) if (!(e[3] > 0)) delete all[isin];
+  const byMarket = {};
+  for (const e of Object.values(all)) byMarket[e[2]] = (byMarket[e[2]] ?? 0) + 1;
+  console.log(`Annuaire par place (avec cours) : ${JSON.stringify(byMarket)}`);
   return all;
 }
 

@@ -5,7 +5,7 @@ import { valueHolding, findQuote, priceFreshness, type MarketData, type Quote } 
 import type { Holding, StoredHolding, Transaction } from './types';
 import { parsePortfolio } from '../storage/repository';
 // @ts-expect-error script Node sans types
-import { buildDirectory, indicators, parseEuronextCsv, rsi, sma, parseRss, sparkQuotes, yahooSymbol } from '../../scripts/fetch-market.mjs';
+import { addDeutscheBoerse, buildDirectory, indicators, parseT7Csv, readableName, parseEuronextCsv, rsi, sma, parseRss, sparkQuotes, yahooSymbol } from '../../scripts/fetch-market.mjs';
 
 const h: StoredHolding = {
   id: 'h',
@@ -133,7 +133,9 @@ describe('script de données de marché', () => {
   });
 });
 
-import { searchCatalog, placeOf, CATALOG } from './catalog';
+import { CATALOG } from './catalog';
+import { placeOf, searchSecurities } from './search';
+const searchCatalog = (q: string) => searchSecurities(q, null);
 
 describe('catalogue', () => {
   it('trouve par nom sans accents, par alias et par ticker', () => {
@@ -166,7 +168,7 @@ describe('annuaire Euronext (script de marché)', () => {
 "AB SCIENCE BSA";FR001400ZRT0;ABBS;"Euronext Paris";EUR;-;-;-;-;-;CET;-;-;-;-`;
     const d = buildDirectory(parseEuronextCsv(csv));
     expect(Object.keys(d).sort()).toEqual(['FR0013341781', 'US88554D2053']);
-    expect(d.FR0013341781).toEqual(['2CRSI', 'AL2SI', 'Euronext Growth Paris', 19.12, null]);
+    expect(d.FR0013341781).toEqual(['2CRSI', 'AL2SI', 'Euronext Growth Paris', 19.12, null, 'A']);
     expect(d.US88554D2053[1]).toBe('1DDD');
   });
 });
@@ -224,5 +226,54 @@ describe('annuaire sur plusieurs fichiers', () => {
     const all = buildDirectory(parseEuronextCsv(head + 'TOTALENERGIES;FR0000120271;TTE;"Euronext Paris";EUR;1;1;1;60;x;CET;1;1;60;'));
     buildDirectory(parseEuronextCsv(head + 'TOTALENERGIES;FR0000120271;4TTE;EuroTLX;EUR;1;1;1;81;x;CET;1;1;81;'), all);
     expect(all.FR0000120271[1]).toBe('TTE');
+  });
+});
+
+describe('annuaire Deutsche Börse (Xetra, Francfort)', () => {
+  const csv = `Market:;XETR
+Date Last Update:;01.12.2026
+Product Status;Instrument Status;Instrument;ISIN;WKN;Mnemonic;Instrument Type;Currency
+Active;Active;ISHSIII-EXEMPLE WLD U.ETF;IE0000000017;A00001;EXWD;ETF;EUR
+Active;Active;SOCIETE AMERICAINE;US0000000012;000002;XUSA;CS;EUR
+Active;Active;BUND 2030;DE0001102499;110249;;BOND;EUR
+Active;Active;SOCIETE EXEMPLE;FR0000000019;000003;XSE;CS;EUR`;
+  it('lit le tableau par nom de colonne, garde actions et ETF en euros, sans écraser Euronext', () => {
+    const rows = parseT7Csv(csv);
+    expect(rows).toHaveLength(4);
+    const all: Record<string, unknown[]> = { FR0000000019: ['SOCIETE EXEMPLE', 'XSE', 'Euronext Paris', 100, null, 'A'] };
+    const { added } = addDeutscheBoerse(rows, 'Xetra', all);
+    expect(added).toBe(2);
+    expect(all.IE0000000017).toEqual(['iShares EXEMPLE WORLD U.ETF', 'EXWD', 'Xetra', null, null, 'E']);
+    expect(all.US0000000012[5]).toBe('A');
+    expect(all.FR0000000019[2]).toBe('Euronext Paris');
+    expect(all.DE0001102499).toBeUndefined();
+    expect(yahooSymbol('EXWD', 'Xetra')).toBe('EXWD.DE');
+    expect(yahooSymbol('XUSA', 'Börse Frankfurt')).toBe('XUSA.F');
+    expect(readableName('XTR.(IE)-MSCI WORLD 1C')).toBe('Xtrackers MSCI WORLD 1C');
+  });
+});
+
+describe('recherche dans l’annuaire', () => {
+  const market = {
+    generatedAt: '2026-12-01T00:00:00Z',
+    quotes: {},
+    news: [],
+    directory: {
+      IE0000000017: ['iShares EXEMPLE WORLD U.ETF', 'EXWD', 'Xetra', 50, null, 'E'],
+      FR0000000019: ['SOCIETE EXEMPLE', 'XSE', 'Euronext Paris', 100, null, 'A'],
+    },
+  } as MarketData;
+  it('trouve par code ISIN, même tapé en minuscules avec des espaces', () => {
+    const [hit] = searchSecurities(' ie0000000017 ', market);
+    expect(hit).toMatchObject({ symbol: 'EXWD.DE', isin: 'IE0000000017', assetClass: 'ETF', place: 'Xetra', price: 50, currency: 'EUR' });
+    expect(searchSecurities('IE0000000000', market)).toEqual([]);
+  });
+  it('trouve par nom et par ticker les titres hors catalogue', () => {
+    expect(searchSecurities('exemple world', market).map((h) => h.isin)).toContain('IE0000000017');
+    expect(searchSecurities('societe exemple', market)[0]).toMatchObject({ symbol: 'XSE.PA', assetClass: 'ACTION', place: 'Paris' });
+  });
+  it('un titre du catalogue garde son ticker suivi quand on tape son ISIN', () => {
+    const known = CATALOG.find((e) => e.isin)!;
+    expect(searchSecurities(known.isin!, market)[0].symbol).toBe(known.symbol);
   });
 });

@@ -3,7 +3,8 @@
  * (Trade Republic, Boursorama…) ou un tableau copié-collé.
  * Tout est analysé ici, dans le navigateur : rien n'est envoyé ailleurs.
  */
-import { findByIsin, searchCatalog } from './catalog';
+import { findByIsin } from './catalog';
+import { searchSecurities } from './search';
 import type { Account, AccountType, AssetClass, PortfolioData, StoredHolding, Transaction, TransactionType } from './types';
 import { today } from './types';
 
@@ -447,7 +448,7 @@ const close = (a: number | undefined, b: number | undefined) =>
 
 /** Ticker du catalogue quand le nom désigne sans ambiguïté un seul titre suivi. */
 function catalogSymbol(name: string): string | undefined {
-  const hits = searchCatalog(name, 2);
+  const hits = searchSecurities(name, null, 2);
   return hits.length === 1 ? hits[0].symbol : undefined;
 }
 

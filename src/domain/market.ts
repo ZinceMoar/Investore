@@ -40,11 +40,14 @@ export interface MarketData {
    * les titres cotés sur Euronext (fichier directory.json). Le téléphone y cherche ses
    * propres titres : rien ne part vers un serveur.
    */
-  directory?: Record<string, [string, string, string, number, string | null]>;
+  directory?: Record<string, DirectoryEntry>;
 }
 
+/** [nom, ticker de la place, place, dernier cours en euros, date ou heure ISO, genre « E » (ETF/ETP) ou « A » (action)]. */
+export type DirectoryEntry = [string, string, string, number, string | null, ('A' | 'E')?];
+
 /** Cours tiré de l'annuaire Euronext (cours de clôture, sans indicateurs). */
-function fromDirectory(market: MarketData | null, isin: string | undefined): Quote | undefined {
+export function fromDirectory(market: MarketData | null, isin: string | undefined): Quote | undefined {
   const d = isin ? market?.directory?.[isin] : undefined;
   if (!d) return undefined;
   const [name, symbol, place, price, time] = d;
