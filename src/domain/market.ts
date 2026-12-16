@@ -43,8 +43,8 @@ export interface MarketData {
   directory?: Record<string, DirectoryEntry>;
 }
 
-/** [nom, ticker de la place, place, dernier cours en euros, date ou heure ISO, genre « E » (ETF/ETP) ou « A » (action)]. */
-export type DirectoryEntry = [string, string, string, number, string | null, ('A' | 'E')?];
+/** [nom, ticker de la place, place, dernier cours en euros, date ou heure ISO, genre « E » (ETF/ETP), « F » (autre fonds) ou « A » (action)]. */
+export type DirectoryEntry = [string, string, string, number, string | null, ('A' | 'E' | 'F')?];
 
 /** Cours tiré de l'annuaire Euronext (cours de clôture, sans indicateurs). */
 export function fromDirectory(market: MarketData | null, isin: string | undefined): Quote | undefined {

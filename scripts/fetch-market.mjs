@@ -228,7 +228,7 @@ const rank = (m) => (MARKET_RANK.indexOf(m) + 1 || MARKET_RANK.length + 1);
  * Annuaire public ISIN → dernier cours en euros de tous les titres cotés sur Euronext
  * (actions européennes, et actions américaines cotées en euros). Le téléphone y cherche
  * lui-même ses titres : la liste de ce que l'utilisateur détient ne sort jamais de l'appareil.
- * Entrée : [nom, ticker, place, cours, date ou heure, genre] (genre « E » = fonds indiciel / ETP, « A » = action).
+ * Entrée : [nom, ticker, place, cours, date ou heure, genre] (genre « E » = fonds indiciel / ETP, « F » = autre fonds, « A » = action).
  */
 export function buildDirectory(rows, out = {}, kind = 'A') {
   for (const r of rows) {
@@ -273,8 +273,8 @@ export function readableName(name) {
     .trim();
 }
 
-/** Types d'instruments gardés : actions, certificats de dépôt, fonds indiciels et autres ETP (pas d'obligations ni de warrants). */
-const T7_KINDS = { CS: 'A', PS: 'A', DR: 'A', ADR: 'A', GDR: 'A', REIT: 'A', ETF: 'E', ETC: 'E', ETN: 'E', ETP: 'E' };
+/** Types d'instruments gardés : actions, certificats de dépôt, fonds indiciels et autres ETP (autres fonds ; pas d'obligations ni de warrants). */
+const T7_KINDS = { CS: 'A', PS: 'A', DR: 'A', ADR: 'A', GDR: 'A', REIT: 'A', ETF: 'E', ETC: 'E', ETN: 'E', ETP: 'E', FUN: 'F' };
 
 /** Ajoute à l'annuaire les titres cotés en euros d'une place allemande, quand l'ISIN n'y est pas déjà. */
 export function addDeutscheBoerse(rows, market, out = {}) {

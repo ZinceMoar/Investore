@@ -55,7 +55,7 @@ export function fromEntry(isin: string, d: DirectoryEntry): SecurityHit {
   return {
     symbol: catalog?.symbol ?? (s ? symbol.replace(/\s+/g, '-') + s[1] : symbol),
     name: catalog?.name ?? name,
-    assetClass: catalog?.assetClass ?? (kind === 'E' || /\b(UCITS|ETF|ETC|ETN)\b/i.test(name) ? 'ETF' : 'ACTION'),
+    assetClass: catalog?.assetClass ?? (kind === 'E' || /\b(UCITS|ETF|ETC|ETN)\b/i.test(name) ? 'ETF' : kind === 'F' ? 'FONDS' : 'ACTION'),
     currency: 'EUR',
     isin,
     place: s?.[2] ?? market.replace(/^Euronext /, ''),
