@@ -280,7 +280,7 @@ describe('recherche dans l’annuaire', () => {
 
 describe('fonds non cotés (fiches publiques)', () => {
   it('lit ISIN, valeur liquidative et date sur une fiche', () => {
-    const html = `<html><h1 class="t">Fonds&nbsp;Exemple Solidaire</h1><div><h2>Dernière valeur liquidative</h2><p><strong>1 234,5678</strong> EURO</p>
+    const html = `<html><head><title>Fonds&nbsp;Exemple Solidaire - BNP Paribas Epargne &amp; Retraite Entreprises</title></head><h1>Notre site fait peau neuve</h1><div><h2>Dernière valeur liquidative</h2><p><strong>1 234,5678</strong> EURO</p>
       <p>Calculé au 05.12.26</p><h2>Code ISIN</h2><span>FR0000000027</span> Copié</div></html>`;
     expect(parseFundPage(html)).toEqual({ isin: 'FR0000000027', name: 'Fonds Exemple Solidaire', price: 1234.5678, date: '2026-12-05' });
     expect(parseFundPage('<h1>Sans cours</h1>')).toBeUndefined();

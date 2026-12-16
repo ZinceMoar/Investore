@@ -393,13 +393,16 @@ export function htmlText(html) {
 export function parseFundPage(html) {
   const text = htmlText(html);
   const isin = /Code ISIN\s*([A-Z]{2}[A-Z0-9]{9}\d)/.exec(text)?.[1];
-  const nav = /valeur liquidative\s*([\d .]+,\d+)\s*EUR/i.exec(text)?.[1];
+  const nav = /Derni[eè]re valeur liquidative\s*([\d .]+,\d+)\s*EUR/i.exec(text)?.[1];
   const date = /Calcul[ée] au\s*(\d{2})\.(\d{2})\.(\d{2,4})/i.exec(text);
-  const title = /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1];
+  // Le premier <h1> peut être un bandeau du site (« Notre site fait peau neuve ») : on prend le titre de la page.
+  const title =
+    /<meta[^>]+property="og:title"[^>]+content="([^"]*)"/i.exec(html)?.[1] ?? /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1];
   const price = nav ? Number(nav.replace(/[ .]/g, '').replace(',', '.')) : NaN;
   if (!isin || !(price > 0)) return undefined;
   const year = date ? (date[3].length === 2 ? `20${date[3]}` : date[3]) : null;
-  return { isin, name: title ? htmlText(title) : isin, price, date: date ? `${year}-${date[2]}-${date[1]}` : null };
+  const name = title ? htmlText(title).replace(/\s+[-–|]\s+BNP Paribas.*$/i, '').trim() : '';
+  return { isin, name: name || isin, price, date: date ? `${year}-${date[2]}-${date[1]}` : null };
 }
 
 /** Liens vers les fiches de fonds d'une page de liste. */
@@ -435,6 +438,8 @@ async function unlistedFunds(all) {
         }
       });
       console.log(`Annuaire ${market} : +${added} fonds non cotés sur ${links.length} fiches.`);
+      // Gamme publique complète : la liste des noms et cours lus sert de contrôle dans les journaux.
+      for (const e of Object.values(all)) if (e[2] === market) console.log(`  ${e[0]} | ${e[3]} | ${e[4]}`);
     } catch (e) {
       console.log(`Annuaire indisponible (${market}) : ${e.message}`);
     }
